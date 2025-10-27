@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Import from Figma</title>
+    <style>
+        body {
+            font-family: var(--vscode-font-family);
+            padding: 20px;
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: var(--vscode-foreground);
+            margin-bottom: 10px;
+        }
+        .description {
+            color: var(--vscode-descriptionForeground);
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        input[type="text"], input[type="password"], select {
+            width: 100%;
+            padding: 8px;
+            background-color: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-input-border);
+            border-radius: 2px;
+            font-size: 14px;
+        }
+        input:focus, select:focus {
+            outline: 1px solid var(--vscode-focusBorder);
+        }
+        .help-text {
+            font-size: 12px;
+            color: var(--vscode-descriptionForeground);
+            margin-top: 4px;
+        }
+        .help-text a {
+            color: var(--vscode-textLink-foreground);
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+        }
+        .btn-primary:hover {
+            background-color: var(--vscode-button-hoverBackground);
+        }
+        .btn-secondary {
+            background-color: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+        .btn-secondary:hover {
+            background-color: var(--vscode-button-secondaryHoverBackground);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Import Figma Design</h1>
+        <p class="description">
+            Convert your Figma designs into TypeSpec models using AI vision analysis.
+            The AI will understand your design and generate intelligent API specifications.
+        </p>
+
+        <form id="importForm">
+            <div class="form-group">
+                <label for="token">Figma Personal Access Token</label>
+                <input type="password" id="token" name="token" required />
+                <div class="help-text">
+                    Don't have a token? <a href="https://www.figma.com/developers/api#access-tokens">Get one here</a>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="fileId">Figma File ID</label>
+                <input type="text" id="fileId" name="fileId" placeholder="ABC123xyz..." required />
+                <div class="help-text">
+                    Find it in your Figma URL: figma.com/file/<strong>FILE_ID</strong>/...<br>
+                    Example: https://www.figma.com/file/<strong>ABC123xyz</strong>/My-Design
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="modelProvider">AI Model Provider</label>
+                <select id="modelProvider" name="modelProvider" required>
+                    <option value="openai">OpenAI (GPT-4o)</option>
+                    <option value="ollama">Local Model (Ollama)</option>
+                    <option value="custom">Custom Endpoint</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="openaiKeyGroup">
+                <label for="openaiKey">OpenAI API Key</label>
+                <input type="password" id="openaiKey" name="openaiKey" placeholder="sk-..." />
+                <div class="help-text">
+                    Required for OpenAI. <a href="https://platform.openai.com/api-keys">Get an API key</a>
+                </div>
+            </div>
+
+            <div class="form-group" id="ollamaModelGroup" style="display: none;">
+                <label for="ollamaModel">Ollama Model Name</label>
+                <input type="text" id="ollamaModel" name="ollamaModel" placeholder="llama3.2-vision" value="llama3.2-vision" />
+                <div class="help-text">
+                    Must be a vision-capable model (llama3.2-vision, llava, etc.)
+                </div>
+            </div>
+
+            <div class="form-group" id="customUrlGroup" style="display: none;">
+                <label for="customUrl">Custom API Base URL</label>
+                <input type="text" id="customUrl" name="customUrl" placeholder="http://localhost:8000/v1" />
+            </div>
+
+            <div class="form-group" id="customKeyGroup" style="display: none;">
+                <label for="customKey">API Key (optional)</label>
+                <input type="password" id="customKey" name="customKey" placeholder="Leave empty if not required" />
+            </div>
+
+            <div class="form-group" id="customModelGroup" style="display: none;">
+                <label for="customModel">Model Name</label>
+                <input type="text" id="customModel" name="customModel" placeholder="gpt-4-vision-preview" />
+            </div>
+
+            <div class="button-group">
+                <button type="submit" class="btn-primary">Import Design</button>
+                <button type="button" id="cancelBtn" class="btn-secondary">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+
+        // Handle model provider selection
+        const modelProvider = document.getElementById('modelProvider');
+        const openaiKeyGroup = document.getElementById('openaiKeyGroup');
+        const ollamaModelGroup = document.getElementById('ollamaModelGroup');
+        const customUrlGroup = document.getElementById('customUrlGroup');
+        const customKeyGroup = document.getElementById('customKeyGroup');
+        const customModelGroup = document.getElementById('customModelGroup');
+
+        modelProvider.addEventListener('change', (e) => {
+            const provider = e.target.value;
+            
+            // Hide all provider-specific fields
+            openaiKeyGroup.style.display = 'none';
+            ollamaModelGroup.style.display = 'none';
+            customUrlGroup.style.display = 'none';
+            customKeyGroup.style.display = 'none';
+            customModelGroup.style.display = 'none';
+
+            // Show relevant fields
+            if (provider === 'openai') {
+                openaiKeyGroup.style.display = 'block';
+            } else if (provider === 'ollama') {
+                ollamaModelGroup.style.display = 'block';
+            } else if (provider === 'custom') {
+                customUrlGroup.style.display = 'block';
+                customKeyGroup.style.display = 'block';
+                customModelGroup.style.display = 'block';
+            }
+        });
+
+        document.getElementById('importForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const provider = modelProvider.value;
+            const message = {
+                command: 'import',
+                token: document.getElementById('token').value,
+                fileId: document.getElementById('fileId').value,
+                modelProvider: provider
+            };
+
+            if (provider === 'openai') {
+                message.openaiKey = document.getElementById('openaiKey').value;
+            } else if (provider === 'ollama') {
+                message.ollamaModel = document.getElementById('ollamaModel').value;
+            } else if (provider === 'custom') {
+                message.customUrl = document.getElementById('customUrl').value;
+                message.customKey = document.getElementById('customKey').value;
+                message.customModel = document.getElementById('customModel').value;
+            }
+
+            vscode.postMessage(message);
+        });
+
+        document.getElementById('cancelBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'cancel' });
+        });
+    </script>
+</body>
+</html>

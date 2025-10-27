@@ -1,0 +1,104 @@
+{
+  "name": "typespec-figma-dual-emitter",
+  "displayName": "TypeSpec Figma Dual Emitter",
+  "description": "Generate TypeSpec models from Figma designs and emit both OpenAPI and MCP specs",
+  "version": "0.1.0",
+  "publisher": "your-publisher-name",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "typespec.generateDualSpec",
+        "title": "TypeSpec: Generate Dual Spec (OpenAPI + MCP)"
+      },
+      {
+        "command": "typespec.importFigma",
+        "title": "TypeSpec: Import Figma Design"
+      },
+      {
+        "command": "typespec.previewOpenAPI",
+        "title": "TypeSpec: Preview OpenAPI Spec"
+      },
+      {
+        "command": "typespec.previewMCP",
+        "title": "TypeSpec: Preview MCP Spec"
+      },
+      {
+        "command": "typespec.importFigmaInteractive",
+        "title": "TypeSpec: Import from Figma (Interactive)"
+      }
+    ],
+    "configuration": {
+      "title": "TypeSpec Figma Dual Emitter",
+      "properties": {
+        "typespec.figma.token": {
+          "type": "string",
+          "default": "",
+          "description": "Figma Personal Access Token (stored securely)"
+        },
+        "typespec.outputPath": {
+          "type": "string",
+          "default": "generated",
+          "description": "Output path for generated specs (relative to workspace root)"
+        },
+        "typespec.autoCompileOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically compile TypeSpec files on save"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package",
+    "install:legacy": "npm install --legacy-peer-deps"
+  },
+  "devDependencies": {
+    "@alloy-js/core": "^0.20.0",
+    "@alloy-js/typescript": "^0.20.0",
+    "@types/express": "^4.17.17",
+    "@types/node": "^20.4.0",
+    "@types/vscode": "^1.105.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/vsce": "^2.22.0",
+    "@wong2/mcp-cli": "^1.6.0",
+    "esbuild": "^0.25.10",
+    "eslint": "^8.50.0",
+    "prettier": "^3.5.3",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "@typespec/compiler": "^1.5.0",
+    "@typespec/emitter-framework": "^0.10.0",
+    "@typespec/http": "^1.5.0",
+    "@typespec/openapi": "^1.5.0",
+    "@typespec/openapi3": "^1.5.0",
+    "axios": "^1.6.0",
+    "body-parser": "^1.20.3",
+    "express": "^4.21.2",
+    "openai": "^4.77.0",
+    "typespec-mcp": "^0.0.0-104",
+    "typespec-mcp-http-server-js": "^0.0.0-0",
+    "typespec-mcp-server-js": "^0.0.0-104",
+    "zod": "^3.23.4",
+    "zod-to-json-schema": "^3.24.6",
+    "zod-validation-error": "^4.0.2"
+  }
+}

@@ -1,0 +1,14 @@
+out
+node_modules
+.vscode-test/
+*.vsix
+.DS_Store
+generated/
+
+# Training and development notes
+AI_TRAINING_GUIDE.md
+training-examples/
+corrections/
+
+.env
+.env.*

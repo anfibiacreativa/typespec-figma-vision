@@ -1,0 +1,24 @@
+// Example TypeSpec configuration for dual emitters
+// Place this in your TypeSpec project root as tspconfig.yaml
+
+emit:
+  - "@typespec/openapi3"
+  - "@typespec/mcp"  # Custom MCP emitter
+
+options:
+  "@typespec/openapi3":
+    output-file: "{output-dir}/openapi.yaml"
+    new-line: lf
+    omit-unreachable-types: true
+  
+  "@typespec/mcp":
+    output-file: "{output-dir}/mcp.json"
+
+outputDir: "{project-root}/generated"
+
+# Lint configuration
+linter:
+  extends:
+    - "@typespec/best-practices"
+  rules:
+    "@typespec/http/no-unannotated-media-type": "warning"
