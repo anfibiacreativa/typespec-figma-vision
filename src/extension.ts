@@ -527,6 +527,32 @@ function getInteractiveFigmaHTML(savedToken: string): string {
             font-family: var(--vscode-editor-font-family);
             font-size: 12px;
         }
+        .checkbox-group {
+            background-color: var(--vscode-input-background);
+            border: 1px solid var(--vscode-input-border);
+            border-radius: 4px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .checkbox-group label:last-child {
+            margin-bottom: 0;
+        }
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 10px;
+            cursor: pointer;
+        }
+        .checkbox-group .help-text {
+            margin-left: 30px;
+            margin-top: -8px;
+            margin-bottom: 12px;
+        }
         .hidden {
             display: none;
         }
@@ -646,6 +672,24 @@ function getInteractiveFigmaHTML(savedToken: string): string {
                 </div>
             </div>
 
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="generateClient" name="generateClient" checked />
+                    Generate TypeScript Client
+                </label>
+                <div class="help-text">
+                    Creates a ready-to-use TypeScript client SDK for your API
+                </div>
+                
+                <label>
+                    <input type="checkbox" id="createAemWebsite" name="createAemWebsite" />
+                    Create AEM Website (Franklin)
+                </label>
+                <div class="help-text">
+                    Generates a modern website using Adobe Experience Manager / Franklin that consumes data from SharePoint
+                </div>
+            </div>
+
             <div class="button-group">
                 <button type="submit" class="btn-primary">
                     Import Design
@@ -694,7 +738,9 @@ function getInteractiveFigmaHTML(savedToken: string): string {
                 command: 'import',
                 token: token,
                 fileId: fileId,
-                modelProvider: modelProvider
+                modelProvider: modelProvider,
+                generateClient: document.getElementById('generateClient').checked,
+                createAemWebsite: document.getElementById('createAemWebsite').checked
             };
 
             // Add provider-specific fields
