@@ -38,11 +38,14 @@ export async function generateAemWebsite(config: AemWebsiteConfig): Promise<void
     await generateProductBlock(websitePath, productEntity);
   }
 
-  // Generate scripts
+  // Generate scripts (AEM boilerplate)
   await generateScripts(websitePath, serviceName);
 
-  // Generate styles
+  // Generate styles (AEM boilerplate)
   await generateStyles(websitePath);
+  
+  // Generate head.html
+  await generateHead(websitePath);
 
   // Generate README
   await generateWebsiteReadme(websitePath, serviceName);
@@ -540,10 +543,29 @@ img {
   await writeFile(path.join(stylesPath, 'styles.css'), stylesContent);
 }
 
+async function generateHead(websitePath: string): Promise<void> {
+  const headContent = `<meta
+  http-equiv="Content-Security-Policy"
+  content="script-src 'nonce-aem' 'strict-dynamic' 'unsafe-inline' http: https:; base-uri 'self'; object-src 'none';"
+  move-to-http-header="true"
+>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<script nonce="aem" src="/scripts/aem.js" type="module"></script>
+<script nonce="aem" src="/scripts/scripts.js" type="module"></script>
+<link rel="stylesheet" href="/styles/styles.css"/>
+<link rel="icon" href="data:,">`;
+
+  await writeFile(path.join(websitePath, 'head.html'), headContent);
+}
+
 async function generateWebsiteReadme(websitePath: string, serviceName: string): Promise<void> {
   const readmeContent = `# ${serviceName} Website
 
 This is an AEM/Franklin website that displays your product catalog from SharePoint.
+
+> **Note**: This website is based on the [official AEM Boilerplate](https://github.com/adobe/aem-boilerplate).
+> The core AEM scripts (\`scripts/aem.js\`, \`scripts/scripts.js\`) are included from the boilerplate.
+> See [AEM Documentation](https://www.aem.live/docs/) for more details.
 
 ## Setup
 
