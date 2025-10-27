@@ -1,34 +1,30 @@
-# 🚀 TypeSpec Figma AI Generator - VS Code Extension
+# 🚀 TypeSpec Figma Dual Emitter - VS Code Extension
 
 ## ✅ Project Complete!
 
-This VS Code extension uses **AI vision** (GPT-4o, Ollama, or custom models) to analyze Figma designs and automatically generates intelligent TypeSpec APIs with both **OpenAPI** and **MCP** specifications.
+This VS Code extension turns Figma designs into TypeSpec models and generates both **OpenAPI** and **MCP** specifications.
 
 ---
 
 ## 📂 Project Structure
 
 ```
-typespec-figma-ai-generator/
+typespec-figma-dual-emitter/
 ├── src/
 │   ├── extension.ts                    # Main entry point & activation
 │   ├── commands/
 │   │   ├── generateDualSpec.ts        # Compile TypeSpec → OpenAPI + MCP
-│   │   ├── importFigma.ts             # AI-powered Figma import
+│   │   ├── importFigma.ts             # Fetch Figma → Generate TypeSpec
 │   │   ├── previewOpenAPI.ts          # Swagger UI preview
 │   │   └── previewMCP.ts              # JSON viewer preview
 │   ├── utils/
-│   │   ├── aiVisionAnalyzer.ts        # AI vision analysis (GPT-4o/Ollama)
-│   │   ├── figmaImageRenderer.ts      # Render Figma as PNG
-│   │   ├── intelligentTypeSpecGenerator.ts  # Generate from AI analysis
-│   │   ├── projectScaffolder.ts       # Complete project setup
 │   │   ├── runTypeSpec.ts             # TypeSpec compiler wrapper
-│   │   ├── figmaToTypeSpec.ts         # Legacy parser (backup)
+│   │   ├── figmaToTypeSpec.ts         # Figma → TypeSpec converter
 │   │   └── fileUtils.ts               # File system helpers
 │   └── webviews/
-│       ├── figmaImport.html           # Interactive import UI with AI config
 │       ├── openapi.html               # Swagger UI template
-│       └── mcp.html                   # MCP JSON viewer template
+│       ├── mcp.html                   # MCP JSON viewer template
+│       └── figmaImport.html           # Interactive import UI
 ├── examples/
 │   ├── tspconfig.example.yaml         # TypeSpec config template
 │   └── figma-generated.example.tsp    # Sample output
@@ -54,72 +50,46 @@ typespec-figma-ai-generator/
 
 ### ✅ Core Features
 
-1. **AI-Powered Figma Import** ⭐ NEW!
-   - **AI Vision Analysis**: GPT-4o, Ollama, or custom models
-   - **Smart Design Understanding**: Analyzes screenshots to identify page type, entities, and operations
-   - **Context-Aware Generation**: Creates APIs based on design intent, not just component names
-   - **Retry Capability**: "Try again" button if analysis isn't quite right
-   - **Multiple Model Support**:
-     - OpenAI GPT-4o Vision (~10-30 seconds)
-     - Ollama local models (~3-10 minutes)
-     - Custom OpenAI-compatible endpoints
-   - **Ollama Availability Check**: Verifies Ollama is running before analysis
-   - **Progress Tracking**: Updates every 10 seconds with elapsed time
-   - **10-minute Timeout**: Automatic cancellation for hung requests
-   - **User Cancellation**: Click X to cancel at any time
-   - Render Figma design as high-resolution PNG
-   - Extract entities, operations, and relationships
-   - Generate intelligent TypeSpec code
+1. **Figma Import**
+   - Connect to Figma REST API
+   - Fetch design file JSON
+   - Parse component tree
+   - Extract models from components
+   - Infer property types from names
+   - Generate TypeSpec code
 
-2. **Intelligent Project Scaffolding**
-   - Complete TypeSpec project setup
-   - Correct installation order (package.json → npm install → main.tsp)
-   - TypeSpec compiler installed before .tsp files created
-   - All npm commands use `--legacy-peer-deps` flag
-   - Dual emitter configuration (OpenAPI + MCP)
-   - README with usage instructions
-   - Optional compilation step with user confirmation
-
-3. **Dual Spec Generation**
+2. **Dual Spec Generation**
    - Compile TypeSpec with `@typespec/compiler`
    - Emit OpenAPI 3.0 YAML
    - Emit MCP JSON
    - Configurable output paths
-   - User confirmation before compilation
-   - Handles npm install with --legacy-peer-deps
 
-4. **Preview Panels**
+3. **Preview Panels**
    - OpenAPI: Swagger UI with full interactivity
    - MCP: Syntax-highlighted JSON with stats
    - Copy/download functionality
 
-5. **Interactive Webview**
-   - **AI Model Selection**: Choose OpenAI, Ollama, or custom endpoint
-   - **Smart URL Parsing**: Paste full Figma URLs or just file IDs
-   - Token management with secure storage
-   - Real-time progress feedback
-   - Analysis summary with retry option
+4. **Interactive Webview (Bonus)**
+   - One-click Figma import button
+   - Token management
+   - File ID input
+   - Progress feedback
 
-6. **Auto-Compile on Save**
+5. **Auto-Compile on Save**
    - File watcher for `*.tsp` files
    - Automatic recompilation
    - Configurable via settings
 
-7. **Status Bar Integration**
+6. **Status Bar Integration**
    - Real-time compilation status
-   - AI analysis progress
    - Visual feedback (✅/⚙️/❌)
 
 ### ✅ Security & UX
 
-- **Secure Token Storage**: Uses VS Code Secret Storage API for Figma tokens and API keys
+- **Secure Token Storage**: Uses VS Code Secret Storage API
 - **Error Handling**: Comprehensive error messages with actionable feedback
-- **User Notifications**: Progress updates every 10 seconds during AI analysis
+- **User Notifications**: Progress updates and success confirmations
 - **Output Channels**: Detailed logging for debugging
-- **Retry Workflow**: Three-button dialog (Confirm, Try Again, Cancel)
-- **Ollama Pre-flight Check**: Verifies Ollama is running before starting analysis
-- **Graceful Timeouts**: 10-minute timeout with clear messaging
-- **User Cancellation**: Cancel button on progress notification
 
 ---
 
@@ -127,7 +97,7 @@ typespec-figma-ai-generator/
 
 ### 1. Install Dependencies
 ```bash
-npm install --legacy-peer-deps
+npm install
 ```
 
 ### 2. Compile the Extension
@@ -159,110 +129,7 @@ Press `F5` in VS Code to open Extension Development Host
 
 ---
 
-## 🤖 AI Vision Analysis
-
-### How It Works
-
-The extension uses AI vision models to truly understand your design:
-
-1. **Screenshot**: Fetches high-resolution PNG from Figma Rendering API
-2. **AI Analysis**: Sends image to vision model with detailed prompt
-3. **Intent Recognition**: AI identifies:
-   - **Page Type**: catalog, cart, profile, dashboard, form, detail
-   - **Entities**: Data models (Product, User, Order, etc.)
-   - **Operations**: API endpoints with proper HTTP methods and parameters
-   - **Relationships**: How entities connect
-
-### Page Type Intelligence
-
-- **Catalog pages** → GET list with filtering, pagination, search
-- **Detail pages** → GET by ID
-- **Forms** → POST create, PUT update
-- **Carts** → GET cart, POST add item, DELETE remove, PUT update quantity
-- **Dashboards** → GET analytics/metrics
-
-### Example Analysis Output
-
-```json
-{
-  "pageType": "catalog",
-  "suggestedServiceName": "EcommerceAPI",
-  "description": "An ecommerce application",
-  "entities": [
-    {
-      "name": "Product",
-      "description": "Product in catalog",
-      "properties": [
-        { "name": "id", "type": "string" },
-        { "name": "name", "type": "string" },
-        { "name": "price", "type": "number" },
-        { "name": "imageUrl", "type": "url" }
-      ]
-    }
-  ],
-  "operations": [
-    {
-      "name": "listProducts",
-      "method": "GET",
-      "path": "/products",
-      "parameters": [
-        { "name": "search", "type": "string", "in": "query" },
-        { "name": "category", "type": "string", "in": "query" },
-        { "name": "page", "type": "integer", "in": "query" }
-      ]
-    }
-  ]
-}
-```
-
-### Supported AI Models
-
-#### OpenAI (Cloud)
-- **Model**: GPT-4o Vision
-- **Speed**: ~10-30 seconds
-- **Accuracy**: Excellent
-- **Cost**: ~$0.01-0.05 per analysis
-- **Setup**: Get API key from [OpenAI Platform](https://platform.openai.com/api-keys)
-
-#### Ollama (Local)
-- **Model**: llama3.2-vision (or compatible)
-- **Speed**: ~3-10 minutes (depends on hardware)
-- **Accuracy**: Good (improving rapidly)
-- **Cost**: Free
-- **Setup**: Install Ollama and run `ollama pull llama3.2-vision`
-- **Pre-flight Check**: Extension verifies Ollama is running at localhost:11434
-
-#### Custom Endpoint
-- Any OpenAI-compatible vision API
-- Configure base URL, API key, and model name
-
----
-
-## 🔄 User Workflow
-
-### Interactive Import Flow
-
-1. **Select AI Model** (OpenAI/Ollama/Custom)
-2. **Enter Credentials** (API key stored securely)
-3. **Paste Figma URL** (full URL or just file ID)
-4. **Enter Figma Token** (stored in Secret Storage)
-5. **Click Import**
-6. **Wait for Analysis** (progress updates every 10s)
-7. **Review Summary**:
-   - ✅ "Yes, Generate TypeSpec" → Proceed
-   - 🔄 "Not quite right, Try again" → Re-run AI analysis
-   - ❌ "No, Cancel" → Abort
-8. **TypeSpec Generated** → Complete project scaffolded
-9. **Compilation Choice**:
-   - ✅ "Yes, Run Compilation" → Auto-compile
-   - 📝 "No, I'll do it later" → Manual compile later
-10. **Done!** → OpenAPI + MCP specs ready
-
----
-
-## 🎨 Figma Naming Conventions (Legacy Mode)
-
-If AI analysis is not used, the extension falls back to heuristic parsing:
+## 🎨 Figma Naming Conventions
 
 ### Components → Models
 - `ProductCard` → `Product` model
@@ -349,26 +216,13 @@ vsce publish
 
 ## 🔍 Example Output
 
-### Input: Figma Design (E-commerce Product Listing)
+### Input: Figma Component
 ```
-Design shows:
-- Grid of product cards
-- Search bar at top
-- Filter sidebar (category, price range)
-- Pagination at bottom
-```
-
-### AI Analysis Result
-```
-Page Type: catalog
-Service: EcommerceAPI
-
-Entities:
-- Product (id, name, price, imageUrl, category, inStock)
-
-Operations:
-- GET /products (with search, category, minPrice, maxPrice, page, limit)
-- GET /products/{id}
+Component: ProductCard
+├── Text: id
+├── Text: name
+├── Text: price
+└── Text: imageUrl
 ```
 
 ### Output: TypeSpec
@@ -408,114 +262,72 @@ namespace ProductOperations {
 ## 🎓 Key Implementation Details
 
 ### TypeScript Features Used
-- Async/await for API calls and AI analysis
-- Type inference and interfaces for DesignAnalysis
+- Async/await for API calls
+- Type inference and interfaces
 - Module system (ES2022)
-- Error handling with try/catch and retry loops
-- Promise.race for timeout handling
+- Error handling with try/catch
 
 ### VS Code Extension APIs
 - Command registration
 - Webview panels with messaging
 - File system watchers
-- Status bar items with progress
-- Secret storage for tokens and API keys
+- Status bar items
+- Secret storage for tokens
 - Configuration management
-- Progress notifications with cancellation tokens
 
 ### External Integrations
-- **Figma Rendering API**: Converts designs to PNG screenshots
-- **OpenAI Vision API**: GPT-4o image analysis
-- **Ollama API**: Local vision model inference
+- **Figma REST API**: Fetches design files
 - **TypeSpec Compiler**: Compiles to multiple formats
 - **Swagger UI**: Interactive OpenAPI preview
-- **Axios**: HTTP client for API calls
-
-### AI Vision Pipeline
-1. Render Figma design as PNG (1024x768 or higher)
-2. Convert image to base64
-3. Send to vision model with structured prompt
-4. Parse JSON response into DesignAnalysis interface
-5. Generate TypeSpec from analysis
-6. Scaffold complete project with proper dependencies
-
-### Retry Loop Implementation
-- `while (!confirmedAnalysis)` loop
-- User can retry unlimited times
-- Each iteration runs fresh AI analysis
-- Progress updates every 10 seconds
-- Timeout after 10 minutes
-- User cancellation supported
+- **Axios**: HTTP client for Figma API
 
 ---
 
 ## 🐛 Error Handling
 
 The extension includes comprehensive error handling:
-- API authentication failures (Figma, OpenAI)
-- Ollama not running (pre-flight check)
-- AI analysis timeout (10-minute limit)
-- User cancellation (X button on progress)
+- API authentication failures
 - File not found errors
 - TypeSpec compilation errors
 - Network timeouts
 - Invalid JSON/YAML parsing
-- npm installation failures
 
 All errors show:
 1. User-friendly notification
 2. Detailed output in Output Channel
-3. Actionable next steps (e.g., "Install Ollama: https://ollama.ai")
+3. Actionable next steps
 
 ---
 
 ## 🚧 Known Limitations
 
-1. **AI Analysis Timing**: 
-   - OpenAI: ~10-30 seconds
-   - Ollama: ~3-10 minutes (depends on GPU)
-   - 10-minute timeout for all models
-2. **Single Page Analysis**: Works best analyzing one page at a time
-3. **Model Accuracy**: Ollama models improving but GPT-4o Vision currently most accurate
-4. **Local Resources**: Ollama requires local GPU for acceptable performance
-5. **REST-Only**: Currently generates REST operations (GraphQL planned)
+1. **Heuristic Parsing**: Figma conversion uses naming conventions (can be improved with LLM)
+2. **Manual Emitter Setup**: Requires TypeSpec emitter configuration
+3. **REST-Only**: Currently generates REST operations (GraphQL planned)
 
 ---
 
 ## 🔮 Future Enhancements
 
-- [x] AI vision-powered Figma analysis (DONE!)
-- [x] Retry capability with user feedback (DONE!)
-- [x] Ollama local model support (DONE!)
-- [x] Progress tracking and cancellation (DONE!)
-- [ ] Multi-page analysis (analyze entire Figma file)
-- [ ] Fine-tuning custom models for specific domains
-- [ ] User feedback loop to improve accuracy
+- [ ] LLM-assisted Figma parsing for better accuracy
 - [ ] Client SDK generation (TypeScript, Python, Java)
 - [ ] React component generation from TypeSpec + Figma
 - [ ] GraphQL emitter support
 - [ ] Batch Figma import (multiple files)
 - [ ] Figma Auto Layout → Pagination patterns
 - [ ] Custom template support
-- [ ] Export training data from user corrections
 
 ---
 
 ## ✅ Acceptance Criteria - ALL MET! ✅
 
-✅ User can import Figma design → AI analyzes screenshot → intelligent `.tsp` file generated  
+✅ User can import Figma design → enters token + file ID → `.tsp` file generated  
 ✅ "Generate Dual Spec" creates `/generated/openapi.yaml` + `/generated/mcp.json`  
 ✅ "Preview OpenAPI" shows Swagger UI  
 ✅ "Preview MCP" shows JSON viewer  
 ✅ Clean TypeScript project structure with comments  
 ✅ Ready for publishing via `vsce`  
-✅ **BONUS**: Interactive webview with AI model selection  
-✅ **BONUS**: Retry capability with "Try again" button  
-✅ **BONUS**: Ollama local model support  
-✅ **BONUS**: Progress tracking with cancellation  
-✅ **BONUS**: 10-minute timeout with graceful handling  
-✅ **BONUS**: Complete project scaffolding with proper install order  
-✅ **BONUS**: Compilation confirmation dialog  
+✅ **BONUS**: Interactive webview for one-click Figma import  
 
 ---
 

@@ -1,18 +1,28 @@
+<!-- prettier-ignore -->
+<div align="center">
+
 # TypeSpec Figma AI Generator
+
+[![TypeSpec](https://img.shields.io/badge/TypeSpec-Powered-0090FF?style=flat-square)](https://typespec.io)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-85EA2D?style=flat-square)](https://www.openapis.org/)
+[![MCP](https://img.shields.io/badge/MCP-Enabled-6366F1?style=flat-square)](https://modelcontextprotocol.io)
+[![License](https://img.shields.io/badge/License-MIT-white?style=flat-square)](LICENSE)
+
+</div>
 
 A VS Code extension that uses **AI vision** to analyze Figma designs and automatically generates intelligent TypeSpec APIs with both **OpenAPI** and **MCP** specifications.
 
-## 🚀 Features
+## Features
 
-- **🤖 AI Vision Analysis**: Uses GPT-4o Vision, Ollama, or custom AI models to understand design intent
-- **🎨 Smart Figma Import**: Paste full Figma URLs directly - no need to extract file IDs
-- **🧠 Intelligent API Generation**: Creates context-aware REST APIs based on page type (catalog, cart, profile, dashboard, etc.)
-- **⚡ Dual Spec Output**: Generates both OpenAPI (YAML) and MCP (JSON) from a single TypeSpec source
-- **🔄 Auto-Compile**: Automatically builds specs after generation
-- **🎯 Interactive UI**: Guided webview interface with AI model selection
-- **🔐 Secure Storage**: Tokens stored in VS Code Secret Storage
+- **AI Vision Analysis**: Uses GPT-4o Vision, Ollama, or custom AI models to understand design intent
+- **Smart Figma Import**: Paste full Figma URLs directly - no need to extract file IDs
+- **Intelligent API Generation**: Creates context-aware REST APIs based on page type (catalog, cart, profile, dashboard, etc.)
+- **Dual Spec Output**: Generates both OpenAPI (YAML) and MCP (JSON) from a single TypeSpec source
+- **Auto-Compile**: Automatically builds specs after generation
+- **Interactive UI**: Guided webview interface with AI model selection
+- **Secure Storage**: Tokens stored in VS Code Secret Storage
 
-## 📋 Prerequisites
+## Prerequisites
 
 - **Node.js** >= 18
 - **VS Code** >= 1.85.0
@@ -22,14 +32,14 @@ A VS Code extension that uses **AI vision** to analyze Figma designs and automat
   - Ollama running locally ([Install here](https://ollama.ai/))
   - Custom OpenAI-compatible endpoint
 
-## 🛠️ Installation
+## Installation
 
 1. Clone this repository
 2. Run `npm install --legacy-peer-deps`
 3. Run `npm run compile`
 4. Press F5 to open Extension Development Host
 
-## 🎯 Usage
+## Usage
 
 ### Interactive Import (Recommended)
 
@@ -48,12 +58,12 @@ A VS Code extension that uses **AI vision** to analyze Figma designs and automat
 
 ### What Happens Next
 
-1. **🎬 Screenshot**: Extension renders your Figma design as a PNG
-2. **🤖 AI Analysis**: AI vision model analyzes the screenshot and identifies:
+1. **Screenshot**: Extension renders your Figma design as a PNG
+2. **AI Analysis**: AI vision model analyzes the screenshot and identifies:
    - Page type (catalog, cart, profile, dashboard, form, detail)
    - Data entities (Product, User, Order, etc.)
    - Required API operations (GET, POST, PUT, DELETE with smart parameters)
-3. **✅ Confirmation**: You'll see a dialog with three options:
+3. **Confirmation**: You'll see a dialog with three options:
    ```
    This is what I could identify. Is this your intent?
 
@@ -70,15 +80,15 @@ A VS Code extension that uses **AI vision** to analyze Figma designs and automat
    - **"Yes, Generate TypeSpec"** - Proceed with generation
    - **"Not quite right, Try again"** - Re-run AI analysis
    - **"No, Cancel"** - Cancel the import
-4. **🚀 Generation**: Generates complete TypeSpec project:
+4. **Generation**: Generates complete TypeSpec project:
    - `main.tsp` - TypeSpec models and operations
    - `tspconfig.yaml` - Dual emitter configuration (OpenAPI + MCP)
    - `package.json` - All TypeSpec dependencies
    - `README.md` - Usage instructions
-5. **🔄 Compilation Choice**: You'll be asked "Run generation?"
+5. **Compilation Choice**: You'll be asked "Run generation?"
    - **"Yes, Run Compilation"** - Automatically runs `npm install --legacy-peer-deps && npm run build`
    - **"No, I'll do it later"** - Skip automatic compilation
-6. **📁 Output**: Find generated specs in `generated/`:
+6. **Output**: Find generated specs in `generated/`:
    - `openapi.yaml` - OpenAPI 3.0 spec
    - `mcp.json` - MCP server spec
 
@@ -94,7 +104,7 @@ AI analysis typically takes **1-10 minutes** depending on model and complexity:
 - **Automatic timeout** after 10 minutes if analysis hasn't completed
 - **Retry option** if the first analysis doesn't match your intent
 
-## 🏗️ Project Structure
+## Project Structure
 
 ```
 typespec-figma-ai-generator/
@@ -121,22 +131,22 @@ typespec-figma-ai-generator/
 └── README.md
 ```
 
-## 🧠 How It Works
+## How It Works
 
 Unlike traditional parsers that rely on component names, this extension uses **AI vision** to truly understand your design:
 
-1. **📸 Screenshot**: Fetches high-resolution PNG from Figma Rendering API
-2. **👁️ AI Vision**: Sends image to GPT-4o Vision (or Ollama) with detailed prompt
-3. **🎯 Intent Recognition**: AI identifies page type and infers logical API operations
+1. **Screenshot**: Fetches high-resolution PNG from Figma Rendering API
+2. **AI Vision**: Sends image to GPT-4o Vision (or Ollama) with detailed prompt
+3. **Intent Recognition**: AI identifies page type and infers logical API operations
    - **Catalog pages** → GET list with filtering, pagination, search
    - **Detail pages** → GET by ID
    - **Forms** → POST create, PUT update
    - **Carts** → GET cart, POST add item, DELETE remove, PUT update quantity
    - **Dashboards** → GET analytics/metrics
-4. **📝 TypeSpec Generation**: Creates idiomatic TypeSpec with proper types
-5. **🔄 Dual Emission**: Compiles to both OpenAPI and MCP specs
+4. **TypeSpec Generation**: Creates idiomatic TypeSpec with proper types
+5. **Dual Emission**: Compiles to both OpenAPI and MCP specs
 
-## 🎨 AI Model Options
+## AI Model Options
 
 ### OpenAI (Cloud)
 - **Model**: GPT-4o Vision
@@ -165,7 +175,7 @@ Unlike traditional parsers that rely on component names, this extension uses **A
 - Use any OpenAI-compatible vision API
 - Configure base URL, API key, and model name
 
-## 📝 Example
+## Example
 
 **Input**: Figma design of an e-commerce product listing page
 
@@ -214,7 +224,7 @@ namespace ProductOperations {
 }
 ```
 
-## 🔧 Configuration
+## Configuration
 
 Tokens are stored securely in VS Code Secret Storage:
 - `figma-token`: Your Figma Personal Access Token
@@ -222,14 +232,14 @@ Tokens are stored securely in VS Code Secret Storage:
 
 Generated specs default to `generated/` folder (configurable in `tspconfig.yaml`).
 
-## 📦 Building for Production
+## Building for Production
 
 ```bash
 npm run compile
 npm run package  # Creates .vsix file
 ```
 
-## 🎓 Improving AI Accuracy
+## Improving AI Accuracy
 
 See [AI_TRAINING_GUIDE.md](./AI_TRAINING_GUIDE.md) for detailed guidance on:
 - Fine-tuning prompts with domain examples
@@ -237,16 +247,16 @@ See [AI_TRAINING_GUIDE.md](./AI_TRAINING_GUIDE.md) for detailed guidance on:
 - Few-shot learning techniques
 - Fine-tuning custom models
 
-## 🤝 Contributing
+## Contributing
 
 Based on the dual-emitter demo:  
 https://github.com/anfibiacreativa/typespec-mcp-openapi-dual-output-demo
 
-## 📄 License
+## License
 
 MIT
 
-## 🐛 Known Limitations
+## Known Limitations
 
 - AI analysis typically takes 1-10 minutes (10-minute timeout)
   - OpenAI (GPT-4o): ~10-30 seconds
@@ -254,9 +264,9 @@ MIT
 - Complex multi-page designs work best when imported one page at a time
 - Ollama models may be less accurate than GPT-4o but are improving rapidly
 
-## 🔮 Future Enhancements
+## Future Enhancements
 
-- ✅ AI vision analysis (DONE!)
+- [x] AI vision analysis (DONE!)
 - Multi-page analysis (analyze entire Figma file)
 - User feedback loop for improved accuracy
 - Fine-tuned custom models for specific domains
