@@ -52,6 +52,32 @@
         .help-text a {
             color: var(--vscode-textLink-foreground);
         }
+        .checkbox-group {
+            margin-bottom: 20px;
+            padding: 12px;
+            background-color: var(--vscode-input-background);
+            border: 1px solid var(--vscode-input-border);
+            border-radius: 2px;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            font-weight: normal;
+            cursor: pointer;
+            margin-bottom: 8px;
+        }
+        .checkbox-group label:last-child {
+            margin-bottom: 0;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        .checkbox-group .help-text {
+            margin-left: 24px;
+            margin-top: 0;
+        }
         .button-group {
             display: flex;
             gap: 10px;
@@ -146,6 +172,24 @@
                 <input type="text" id="customModel" name="customModel" placeholder="gpt-4-vision-preview" />
             </div>
 
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="generateClient" name="generateClient" checked />
+                    Generate TypeScript Client
+                </label>
+                <div class="help-text">
+                    Creates a ready-to-use TypeScript client SDK for your API
+                </div>
+                
+                <label>
+                    <input type="checkbox" id="createAemWebsite" name="createAemWebsite" />
+                    Create AEM Website (Franklin)
+                </label>
+                <div class="help-text">
+                    Generates a modern website using Adobe Experience Manager / Franklin that consumes data from SharePoint
+                </div>
+            </div>
+
             <div class="button-group">
                 <button type="submit" class="btn-primary">Import Design</button>
                 <button type="button" id="cancelBtn" class="btn-secondary">Cancel</button>
@@ -194,7 +238,9 @@
                 command: 'import',
                 token: document.getElementById('token').value,
                 fileId: document.getElementById('fileId').value,
-                modelProvider: provider
+                modelProvider: provider,
+                generateClient: document.getElementById('generateClient').checked,
+                createAemWebsite: document.getElementById('createAemWebsite').checked
             };
 
             if (provider === 'openai') {

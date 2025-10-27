@@ -109,7 +109,7 @@ async function showInteractiveFigmaImport(
     async (message) => {
       switch (message.command) {
         case 'import': {
-          const { token, modelProvider, openaiKey, ollamaModel, customUrl, customKey, customModel } = message;
+          const { token, modelProvider, openaiKey, ollamaModel, customUrl, customKey, customModel, generateClient, createAemWebsite } = message;
           let fileId = message.fileId;
           
           // Extract file ID from full Figma URL if needed
@@ -342,7 +342,10 @@ async function showInteractiveFigmaImport(
           await scaffoldTypeSpecProject({
             projectPath,
             projectName: confirmedAnalysis.suggestedServiceName,
-            mainTspContent: typespecCode
+            mainTspContent: typespecCode,
+            generateClient: generateClient || false,
+            createAemWebsite: createAemWebsite || false,
+            entities: confirmedAnalysis.entities || []
           });            statusBarItem.text = '$(check) TypeSpec generated!';
             
             // Ask if user wants to compile
