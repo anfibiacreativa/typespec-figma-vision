@@ -1,24 +1,40 @@
-# SharePoint/OneDrive Setup Guide for AEM Website
+# Content Storage Setup Guide for AEM Website
 
-This guide explains how to set up Microsoft cloud storage (OneDrive or SharePoint) as a content source for your AEM/Franklin website.
+This guide explains how to set up cloud storage (Microsoft OneDrive/SharePoint or Google Drive/Sheets) as a content source for your AEM/Franklin website.
 
 ## Overview
 
-When you check "Create AEM Website" during Figma import, the extension generates a modern website powered by Adobe Experience Manager (Franklin) that pulls product data from Microsoft cloud storage.
+When you check "Create AEM Website" during Figma import, the extension generates a modern website powered by Adobe Experience Manager (Franklin) that pulls product data from cloud storage.
 
-## Two Approaches
+## Storage Options
 
-### 🏠 Personal/Demo: OneDrive (Recommended for Testing)
+### 🏠 Personal/Demo Options (Recommended for Testing)
+
+#### Option 1: OneDrive (Microsoft)
 - **Best for**: Personal projects, demos, prototypes
 - **Account**: Any Microsoft account (Hotmail, Outlook.com, etc.)
 - **Cost**: Free (5GB) or Microsoft 365 Personal ($6.99/month for 1TB)
 - **Setup**: Simpler, no organization required
 
-### 🏢 Business/Production: SharePoint Online
+#### Option 2: Google Drive + Google Sheets
+- **Best for**: Personal projects, demos, prototypes
+- **Account**: Any Google account (Gmail, etc.)
+- **Cost**: Free (15GB) or Google One ($1.99/month for 100GB)
+- **Setup**: Very simple, works with Google Sheets
+
+### 🏢 Business/Production Options
+
+#### SharePoint Online (Microsoft)
 - **Best for**: Team projects, production sites, enterprises
 - **Account**: Microsoft 365 Business account
 - **Cost**: Varies by plan (starts ~$5/user/month)
 - **Setup**: Requires organization/tenant setup
+
+#### Google Workspace
+- **Best for**: Team projects, production sites
+- **Account**: Google Workspace account
+- **Cost**: Starts at $6/user/month
+- **Setup**: Requires organization setup
 
 ---
 
@@ -53,15 +69,6 @@ When you check "Create AEM Website" during Figma import, the extension generates
 1. Inside your folder, click **"New"** → **"Excel workbook"**
 2. Name it `products.xlsx`
 3. **Add these columns** (headers in first row):
-
-   | Column Name | Type | Description | Example |
-   |------------|------|-------------|---------|
-   | `name` | Text | Product name | "Wireless Mouse" |
-   | `description` | Text | Product description | "Ergonomic wireless mouse with 6 buttons" |
-   | `price` | Number | Product price | 29.99 |
-   | `imageUrl` | Text | Relative path to image | "/media/mouse.jpg" |
-   | `inStock` | Yes/No | Stock availability | Yes |
-   | `category` | Text | Product category | "Electronics" |
 
 4. **Add sample data**:
    ```
@@ -144,13 +151,6 @@ Instead of Excel, you can use a SharePoint List:
 2. Drag and drop images or use **"Upload"**
 3. Use web-friendly filenames: `product-name.jpg`
 
-   | Column Name | Type | Description | Example |
-   |------------|------|-------------|---------|
-   | `name` | Text | Product name | "Wireless Mouse" |
-   | `description` | Text | Product description | "Ergonomic wireless mouse with 6 buttons" |
-   | `price` | Number | Product price | 29.99 |
-   | `imageUrl` | Text | Relative path to image | "/media/mouse.jpg" |
-   | `inStock` | Yes/No | Stock availability | Yes |
 4. Add your product data
 5. Save the file
 
@@ -168,6 +168,40 @@ Instead of Excel, you can use a SharePoint List:
 
 ---
 
+### Option C: Using Google Drive + Google Sheets (Free & Easy!)
+
+Google Drive is a great free alternative to Microsoft cloud storage.
+
+#### C.1. Access Google Drive
+1. Go to [drive.google.com](https://drive.google.com)
+2. Sign in with your Google account
+
+#### C.2. Create Project Folder
+1. Click **"New"** → **"Folder"**
+2. Name it `ProductCatalog`
+
+#### C.3. Create Google Sheet  
+1. Inside ProductCatalog, click **"New"** → **"Google Sheets"** → **"Blank spreadsheet"**
+2. Name it `products`
+3. **Add columns in row 1**: name | description | price | imageUrl | inStock | category
+4. **Add data starting row 2**
+
+#### C.4. Create Media Folder
+1. In ProductCatalog, create folder named `media`
+2. Upload product images
+
+#### C.5. Share Folder
+1. Right-click ProductCatalog → **"Share"**
+2. **"Change to anyone with the link"** → **"Viewer"**  
+3. **"Copy link"**
+
+**URL format**:
+```
+https://drive.google.com/drive/folders/1a2b3c4d5e6f7g8h9i0j
+```
+
+---
+
 ## Step 2: Upload Product Images
 
 ### For OneDrive:
@@ -181,11 +215,17 @@ Instead of Excel, you can use a SharePoint List:
 2. Drag and drop images or use **"Upload"**
 3. Use web-friendly filenames: `product-name.jpg`
 
-### Recommended Image Specs (Both):
+### For Google Drive:
+1. Navigate to your `media` folder in Google Drive
+2. Click **"New"** → **"File upload"**
+3. Select your product images
+4. Use web-friendly filenames: `product-name.jpg`
+
+### Recommended Image Specs (All):
 - **Format**: JPEG or PNG
 - **Size**: 800x800px minimum
 - **File size**: < 500KB (will be auto-optimized by AEM)
-- **Reference in Excel/List**: Use relative paths like `/media/product-name.jpg`
+- **Reference in Excel/Sheet**: Use relative paths like `/media/product-name.jpg`
 
 ---
 
@@ -233,6 +273,30 @@ mountpoints:
 2. Copy the URL from your browser
 3. Navigate to the folder containing `products.xlsx`
 4. Extract the path from the URL
+
+### For Google Drive:
+
+```yaml
+mountpoints:
+  /: https://drive.google.com/drive/folders/YOUR_FOLDER_ID
+```
+
+**Example**:
+```yaml
+mountpoints:
+  /: https://drive.google.com/drive/folders/1a2b3c4d5e6f7g8h9i0j
+```
+
+**How to get the URL**:
+1. Go to Google Drive
+2. Navigate to your ProductCatalog folder
+3. Click "Share" → "Copy link"
+4. Use the full Google Drive URL in fstab.yaml
+
+**Important for Google Drive**:
+- The folder must be shared ("Anyone with the link" can view)
+- Use the full `drive.google.com/drive/folders/ID` URL
+- Make sure your Google Sheet is named `products` (or update the reference)
 
 ---
 
@@ -362,28 +426,34 @@ Same as above. The AEM CLI works with both OneDrive and SharePoint.
 
 ---
 
-## Quick Comparison: OneDrive vs SharePoint
+## Quick Comparison: OneDrive vs SharePoint vs Google Drive
 
-| Feature | OneDrive (Personal) | SharePoint (Business) |
-|---------|-------------------|---------------------|
-| **Best for** | Demos, personal projects | Production, teams |
-| **Account** | Any Microsoft account | M365 Business |
-| **Cost** | Free (5GB) or $6.99/mo | ~$5+/user/month |
-| **Setup** | ⭐ Easier | More complex |
-| **Sharing** | Public links easy | Org-level permissions |
-| **Collaboration** | Limited | Full team features |
-| **Security** | Personal | Enterprise-grade |
-| **AEM Support** | ✅ Yes | ✅ Yes |
+| Feature | OneDrive (Personal) | SharePoint (Business) | Google Drive |
+|---------|-------------------|---------------------|--------------|
+| **Best for** | Demos, personal projects | Production, teams | Demos, personal projects |
+| **Account** | Any Microsoft account | M365 Business | Any Google account |
+| **Cost** | Free (5GB) or $6.99/mo | ~$5+/user/month | Free (15GB) or $1.99/mo |
+| **Setup** | ⭐ Easy | More complex | ⭐ Easiest |
+| **Sharing** | Public links easy | Org-level permissions | Public links easiest |
+| **Collaboration** | Limited | Full team features | Good (real-time sheets) |
+| **Security** | Personal | Enterprise-grade | Personal |
+| **AEM Support** | ✅ Yes | ✅ Yes | ✅ Yes |
+| **Data Format** | Excel | Excel/Lists | Google Sheets |
+
+**💡 Recommendation**: 
+- **Quickest start**: Google Drive (free 15GB, easy setup)
+- **Microsoft ecosystem**: OneDrive (if you have M365)
+- **Enterprise/Production**: SharePoint (team collaboration)
 
 ---
 
-## Production Deployment (Both OneDrive & SharePoint)
+## Production Deployment (All Options)
 
 Once your local setup works:
 
 1. **Update fstab.yaml** with production URL
 2. **Set proper permissions**:
-   - OneDrive: Share appropriately
+   - OneDrive/Google Drive: Share appropriately
    - SharePoint: Configure org permissions
 3. **Deploy to AEM**:
    - Follow [AEM deployment guide](https://www.aem.live/docs/setup-byo-cdn-push-invalidation)

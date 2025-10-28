@@ -59,20 +59,34 @@ export async function analyzeDesignWithAI(
   
   const prompt = `You are an expert API designer analyzing a UI design to generate a TypeSpec API specification.
 
-Analyze this UI design and provide a detailed analysis in JSON format:
+Analyze this UI design image carefully and provide a detailed analysis in JSON format.
 
-1. Identify the **page type**: catalog, cart, profile, dashboard, form, detail, or other
-2. List the **data entities** visible (e.g., Product, User, Order, etc.)
-3. For each entity, identify **properties** with types (string, number, boolean, date, url, email, array)
-4. Infer **API operations** needed based on the UI:
-   - Catalog/List pages → GET list with filtering, pagination, search
-   - Detail pages → GET by ID
-   - Forms → POST create, PUT update
-   - Cart pages → GET cart, POST add item, DELETE remove item, PUT update quantity
-   - Dashboards → GET analytics/metrics
-5. Suggest a **service name** based on the domain
+**IMPORTANT**: Even if the design is minimal, simple, or incomplete, you MUST identify at least one entity and create operations for it.
 
-Return ONLY valid JSON matching this schema:
+**Instructions**:
+1. **Identify page type**: catalog, cart, profile, dashboard, form, detail, or other
+2. **Extract data entities**: Look for any visual elements that represent data:
+   - Cards/tiles → Product, Item, Post, etc.
+   - Forms/inputs → User, Profile, Settings, etc.
+   - Lists/tables → Any collection of data
+   - Headers/titles → Infer the domain (e.g., "Products" → Product entity)
+   - Even placeholder text or mockup data counts!
+3. **Define properties** for each entity:
+   - Look at labels, headings, text fields
+   - Common properties: id, name, title, description, price, date, image, status
+   - Use reasonable defaults if properties aren't obvious
+4. **Create API operations**:
+   - Catalog/List pages → GET /items (with pagination, filtering)
+   - Detail pages → GET /items/{id}
+   - Forms → POST /items, PUT /items/{id}
+   - Always include at least GET list and GET by ID operations
+5. **Service name**: Use the domain from the design or default to a generic name
+
+**CRITICAL**: If you cannot identify specific entities, create a generic "Item" entity with basic properties (id, name, description). DO NOT return an empty entities array.
+
+**OUTPUT FORMAT**: Return ONLY a single valid JSON object. Do NOT wrap it in markdown code blocks. Do NOT include any explanatory text before or after the JSON. The response must start with { and end with }.
+
+Return valid JSON matching this exact schema:
 {
   "pageType": "catalog" | "cart" | "profile" | "dashboard" | "form" | "detail" | "other",
   "description": "Brief description of what this UI represents",
@@ -135,5 +149,84 @@ Return ONLY valid JSON matching this schema:
     throw new Error('No response from AI');
   }
 
-  return JSON.parse(content) as DesignAnalysis;
+  let analysis: DesignAnalysis;
+  try {
+    // Try to parse the JSON response
+    analysis = JSON.parse(content) as DesignAnalysis;
+  } catch (parseError) {
+    console.error('Failed to parse AI response:', content);
+    console.error('Parse error:', parseError);
+    
+    // Try to extract JSON from markdown code blocks if present
+    const jsonMatch = content.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/);
+    if (jsonMatch) {
+      try {
+        analysis = JSON.parse(jsonMatch[1]) as DesignAnalysis;
+      } catch (e) {
+        throw new Error(`AI returned invalid JSON even after extraction. Raw response: ${content.substring(0, 200)}...`);
+      }
+    } else {
+      throw new Error(`AI returned invalid JSON. Raw response: ${content.substring(0, 200)}...`);
+    }
+  }
+  
+  // Validate and fix required fields
+  if (!analysis.suggestedServiceName || analysis.suggestedServiceName.trim() === '') {
+    analysis.suggestedServiceName = 'MyService'; // Default fallback
+  }
+  
+  // If no entities identified, create a default one
+  if (!analysis.entities || analysis.entities.length === 0) {
+    console.warn('No entities identified by AI, creating default Item entity');
+    analysis.entities = [{
+      name: 'Item',
+      description: 'A generic item in the system',
+      properties: [
+        { name: 'id', type: 'string', description: 'Unique identifier', required: true },
+        { name: 'name', type: 'string', description: 'Item name', required: true },
+        { name: 'description', type: 'string', description: 'Item description', required: false },
+        { name: 'createdAt', type: 'date', description: 'Creation date', required: false }
+      ]
+    }];
+  }
+  
+  // If no operations, create basic CRUD
+  if (!analysis.operations || analysis.operations.length === 0) {
+    console.warn('No operations identified, generating basic CRUD operations');
+    const entityName = analysis.entities[0].name;
+    analysis.operations = [
+      {
+        method: 'GET',
+        path: `/${entityName.toLowerCase()}s`,
+        description: `List all ${entityName}s`,
+        entity: entityName
+      },
+      {
+        method: 'GET',
+        path: `/${entityName.toLowerCase()}s/{id}`,
+        description: `Get a ${entityName} by ID`,
+        entity: entityName,
+        parameters: [{ name: 'id', in: 'path', type: 'string', description: 'Item ID' }]
+      },
+      {
+        method: 'POST',
+        path: `/${entityName.toLowerCase()}s`,
+        description: `Create a new ${entityName}`,
+        entity: entityName
+      }
+    ];
+  }
+  
+  // Validate that all operations reference valid entities
+  const validEntityNames = new Set(analysis.entities.map(e => e.name));
+  const fallbackEntity = analysis.entities[0].name;
+  
+  for (const op of analysis.operations) {
+    if (!op.entity || !validEntityNames.has(op.entity)) {
+      console.warn(`Operation ${op.method} ${op.path} has invalid entity reference "${op.entity}", correcting to "${fallbackEntity}"`);
+      op.entity = fallbackEntity;
+    }
+  }
+  
+  return analysis;
 }

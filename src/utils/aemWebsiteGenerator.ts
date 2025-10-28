@@ -46,9 +46,27 @@ export async function generateAemWebsite(config: AemWebsiteConfig): Promise<void
   
   // Generate head.html
   await generateHead(websitePath);
+  
+  // Generate .gitignore
+  await generateGitignore(websitePath);
 
   // Generate README
   await generateWebsiteReadme(websitePath, serviceName);
+
+  // Initialize git repository in website folder for AEM
+  // AEM CLI requires the website to be a git repository
+  const { exec } = await import('child_process');
+  const { promisify } = await import('util');
+  const execPromise = promisify(exec);
+  
+  try {
+    await execPromise('git init', { cwd: websitePath });
+    // Add all files to git
+    await execPromise('git add .', { cwd: websitePath });
+    await execPromise('git commit -m "Initial AEM website setup"', { cwd: websitePath });
+  } catch (gitErr) {
+    console.log('Git init in website folder failed, but website files are created');
+  }
 }
 
 async function generateFstab(websitePath: string): Promise<void> {
@@ -580,6 +598,45 @@ async function generateHead(websitePath: string): Promise<void> {
 <link rel="icon" href="data:,">`;
 
   await writeFile(path.join(websitePath, 'head.html'), headContent);
+}
+
+async function generateGitignore(websitePath: string): Promise<void> {
+  const gitignoreContent = `# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build output
+dist/
+build/
+.cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# AEM specific
+.hlx/
+`;
+
+  await writeFile(path.join(websitePath, '.gitignore'), gitignoreContent);
 }
 
 async function generateWebsiteReadme(websitePath: string, serviceName: string): Promise<void> {

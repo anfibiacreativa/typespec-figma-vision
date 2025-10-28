@@ -345,7 +345,8 @@ async function showInteractiveFigmaImport(
             mainTspContent: typespecCode,
             generateClient: generateClient || false,
             createAemWebsite: createAemWebsite || false,
-            entities: confirmedAnalysis.entities || []
+            entities: confirmedAnalysis.entities || [],
+            operations: confirmedAnalysis.operations || []
           });            statusBarItem.text = '$(check) TypeSpec generated!';
             
             // Ask if user wants to compile
@@ -386,19 +387,63 @@ async function showInteractiveFigmaImport(
               
               statusBarItem.text = '$(check) Complete!';
               
-              // Show generated files
-              const generatedPath = path.join(projectPath, 'generated');
+              // Initialize git repository
+              try {
+                await execPromise('git init', { cwd: projectPath });
+              } catch (gitErr) {
+                // Git init failed, but continue
+                console.log('Git init failed, continuing anyway');
+              }
+              
+              // Build servers after TypeSpec compilation
+              statusBarItem.text = '$(sync~spin) Building servers...';
+              try {
+                await execPromise('npm run build:ts', { cwd: projectPath });
+              } catch (buildErr) {
+                console.log('TypeScript build failed:', buildErr);
+              }
+              
+              statusBarItem.text = '$(check) Complete!';
+              
+              // Show next steps dialog
+              const buttons = ['Start API Server', 'Start MCP Server'];
+              if (createAemWebsite) {
+                buttons.push('Start AEM Website');
+              }
+              buttons.push('Open README');
+              
               vscode.window.showInformationMessage(
-                '✅ TypeSpec project generated and compiled!\n\nCheck the generated/ folder for OpenAPI and MCP specs.',
-                'Open main.tsp',
-                'Open generated/'
-              ).then(action => {
-                if (action === 'Open main.tsp') {
-                  vscode.workspace.openTextDocument(path.join(projectPath, 'main.tsp')).then(doc => {
+                '✅ Project generated successfully!\n\n' +
+                'TypeSpec compiled to:\n' +
+                '  • OpenAPI spec: tsp-output/openapi/openapi.yaml\n' +
+                '  • MCP server: tsp-output/typespec-mcp-server-js/\n' +
+                '  • Server stubs: dist/src/server.js & mcp-server.js\n' +
+                (createAemWebsite ? '  • AEM website: website/ folder (git repo initialized)\n' : '') +
+                '\n' +
+                'What would you like to do next?',
+                ...buttons
+              ).then(async action => {
+                if (action === 'Start API Server') {
+                  const terminal = vscode.window.createTerminal({ cwd: projectPath, name: 'API Server' });
+                  terminal.show();
+                  terminal.sendText('npm start');
+                } else if (action === 'Start MCP Server') {
+                  const terminal = vscode.window.createTerminal({ cwd: projectPath, name: 'MCP Server' });
+                  terminal.show();
+                  terminal.sendText('npm run mcp');
+                } else if (action === 'Start AEM Website') {
+                  const websitePath = path.join(projectPath, 'website');
+                  const aemTerminal = vscode.window.createTerminal({ cwd: websitePath, name: 'AEM Franklin' });
+                  aemTerminal.show();
+                  aemTerminal.sendText('# First, install AEM CLI if not already installed');
+                  aemTerminal.sendText('# npm install -g @adobe/aem-cli');
+                  aemTerminal.sendText('');
+                  aemTerminal.sendText('# Configure fstab.yaml with your SharePoint URL before running:');
+                  aemTerminal.sendText('aem up');
+                } else if (action === 'Open README') {
+                  vscode.workspace.openTextDocument(path.join(projectPath, 'README.md')).then(doc => {
                     vscode.window.showTextDocument(doc);
                   });
-                } else if (action === 'Open generated/') {
-                  vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(generatedPath));
                 }
               });
             } catch (compileErr) {

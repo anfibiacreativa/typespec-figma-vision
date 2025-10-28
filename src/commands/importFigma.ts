@@ -105,7 +105,17 @@ export async function importFigmaCommand(
     const imageBase64 = await downloadImageAsBase64(firstImageUrl);
 
     statusBarItem.text = '$(sync~spin) Analyzing design with AI...';
+    console.log('Starting AI analysis with model:', modelConfig.model);
     const analysis = await analyzeDesignWithAI(imageBase64, modelConfig);
+    console.log('AI analysis complete:', JSON.stringify(analysis, null, 2));
+    
+    // Validate analysis results
+    if (!analysis.suggestedServiceName) {
+      vscode.window.showErrorMessage('AI analysis failed: No service name identified');
+      statusBarItem.text = '$(error) Analysis Failed';
+      console.error('Analysis missing service name:', analysis);
+      return;
+    }
 
     const proceed = await vscode.window.showInformationMessage(
       `AI Analysis Complete!
@@ -137,11 +147,21 @@ Proceed with generation?`,
     const projectPath = workspaceFolder.uri.fsPath;
     statusBarItem.text = '$(sync~spin) Creating project structure...';
 
-    await scaffoldTypeSpecProject({
-      projectPath,
-      projectName: analysis.suggestedServiceName,
-      mainTspContent: typespecCode
-    });
+    try {
+      await scaffoldTypeSpecProject({
+        projectPath,
+        projectName: analysis.suggestedServiceName,
+        mainTspContent: typespecCode,
+        entities: analysis.entities,
+        operations: analysis.operations
+      });
+    } catch (scaffoldError) {
+      const errMsg = scaffoldError instanceof Error ? scaffoldError.message : String(scaffoldError);
+      vscode.window.showErrorMessage(`Failed to create project: ${errMsg}`);
+      statusBarItem.text = '$(error) Scaffold Failed';
+      console.error('Scaffolding error:', scaffoldError);
+      return;
+    }
 
     statusBarItem.text = '$(check) Import Complete!';
 

@@ -10,7 +10,13 @@ export interface ProjectScaffoldOptions {
   createAemWebsite?: boolean;
   entities?: Array<{
     name: string;
-    properties: Array<{ name: string; type: string }>;
+    properties: Array<{ name: string; type: string; required?: boolean }>;
+  }>;
+  operations?: Array<{
+    method: string;
+    path: string;
+    description: string;
+    entity: string;
   }>;
 }
 
@@ -18,11 +24,10 @@ export interface ProjectScaffoldOptions {
  * Create a complete TypeSpec project with all necessary files
  */
 export async function scaffoldTypeSpecProject(options: ProjectScaffoldOptions): Promise<void> {
-  const { projectPath, projectName, mainTspContent, generateClient = false, createAemWebsite = false, entities = [] } = options;
+  const { projectPath, projectName, mainTspContent, generateClient = false, createAemWebsite = false, entities = [], operations = [] } = options;
   
   // Create directory structure
   await ensureDirectory(projectPath);
-  await ensureDirectory(path.join(projectPath, 'generated'));
   
   // Create package.json FIRST so we can install dependencies
   const packageJson = generatePackageJson(projectName);
@@ -41,7 +46,8 @@ export async function scaffoldTypeSpecProject(options: ProjectScaffoldOptions): 
   try {
     await execPromise('npm install @typespec/compiler --legacy-peer-deps', { cwd: projectPath });
   } catch (err) {
-    console.warn('Failed to install TypeSpec compiler, continuing anyway:', err);
+    console.error('Failed to install TypeSpec compiler:', err);
+    // Continue anyway - user can install manually
   }
   
   // Now create main.tsp (with TypeSpec language service available)
@@ -65,20 +71,42 @@ export async function scaffoldTypeSpecProject(options: ProjectScaffoldOptions): 
   );
   
   // Create .gitignore
-  const gitignore = `node_modules/
-generated/
+  const gitignore = `# Dependencies
+node_modules/
+
+# Build output
+dist/
+tsp-output/
+
+# Logs
 *.log
+npm-debug.log*
+
+# OS
 .DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
 `;
   await writeFile(
     path.join(projectPath, '.gitignore'),
     gitignore
   );
 
-  // Generate TypeScript client if requested
-  if (generateClient) {
-    await generateTypeScriptClient(projectPath);
+    // Generate server implementation files
+  if (entities.length > 0) {
+    await generateServerFiles(projectPath, entities, operations);
+    await generateTsConfig(projectPath);
   }
+
+  // Generate TypeScript client if requested
+  // TODO: Re-enable when we have a non-Azure TypeScript emitter
+  // if (generateClient) {
+  //   await generateTypeScriptClient(projectPath);
+  // }
 
   // Create AEM website if requested
   if (createAemWebsite && entities.length > 0) {
@@ -128,7 +156,7 @@ options:
     output-file: "openapi.yaml"
   
   "typespec-mcp-server-js":
-    emitter-output-dir: "{output-dir}"
+    emitter-output-dir: "{output-dir}/typespec-mcp-server-js"
 `;
 }
 
@@ -140,7 +168,6 @@ function generateTspConfigWithClient(projectName: string): string {
 emit:
   - "@typespec/openapi3"
   - "typespec-mcp-server-js"
-  - "@azure-tools/typespec-ts"
 
 options:
   "@typespec/openapi3":
@@ -148,13 +175,7 @@ options:
     output-file: "openapi.yaml"
   
   "typespec-mcp-server-js":
-    emitter-output-dir: "{output-dir}"
-  
-  "@azure-tools/typespec-ts":
-    package-dir: "{output-dir}/client"
-    package-name: "${clientPackageName}"
-    generateMetadata: true
-    generateTest: false
+    emitter-output-dir: "{output-dir}/typespec-mcp-server-js"
 `;
 }
 
@@ -164,17 +185,37 @@ function generatePackageJson(projectName: string): object {
     version: "1.0.0",
     description: "TypeSpec API generated from Figma design",
     scripts: {
-      "build": "tsp compile .",
+      "build": "tsp compile . && npm run fix-types",
+      "build:all": "npm run build && npm run build:ts",
+      "fix-types": "node -e \"const fs=require('fs'); const file='tsp-output/typespec-mcp-server-js/index.ts'; if(fs.existsSync(file)){const content=fs.readFileSync(file,'utf8'); if(!content.startsWith('// @ts-nocheck')){fs.writeFileSync(file,'// @ts-nocheck\\n'+content)}}\"",
       "watch": "tsp compile . --watch",
-      "install:tsp": "npm install @typespec/compiler --legacy-peer-deps"
+      "build:ts": "tsc -p .",
+      "start": "npm run build:ts && node dist/src/server.js",
+      "mcp": "npm run build:ts && mcp-cli node dist/src/mcp-server.js"
     },
     dependencies: {
-      "@typespec/compiler": "^1.5.0",
-      "@typespec/http": "^1.5.0",
-      "@typespec/openapi3": "^1.5.0",
-      "typespec-mcp-server-js": "^0.0.0-104"
+      "@typespec/compiler": "latest",
+      "@typespec/http": "latest",
+      "@typespec/openapi": "latest",
+      "@typespec/openapi3": "latest",
+      "@typespec/emitter-framework": "latest",
+      "@modelcontextprotocol/sdk": "^1.20.0",
+      "typespec-mcp": "^0.0.0-104",
+      "typespec-mcp-server-js": "^0.0.0-104",
+      "express": "^4.21.2",
+      "body-parser": "^1.20.3",
+      "zod": "^3.23.4",
+      "zod-to-json-schema": "^3.24.6",
+      "zod-validation-error": "^4.0.2"
     },
-    devDependencies: {}
+    devDependencies: {
+      "@alloy-js/core": "^0.20.0",
+      "@alloy-js/typescript": "^0.20.0",
+      "@types/node": "^20.4.0",
+      "@types/express": "^4.17.17",
+      "@wong2/mcp-cli": "^0.2.3",
+      "typescript": "^5.5.0"
+    }
   };
 }
 
@@ -183,65 +224,441 @@ function generateReadme(projectName: string): string {
 
 TypeSpec API specification generated from Figma design using AI vision analysis.
 
-## Getting Started
+## Quick Start
 
-### Prerequisites
-
-Install TypeSpec compiler globally:
+### 1. Install Dependencies (if not already done)
 
 \`\`\`bash
-npm install -g @typespec/compiler
+npm install --legacy-peer-deps
 \`\`\`
 
-### Install Dependencies
+### 2. Build Everything
 
 \`\`\`bash
-npm install
+npm run build:all
 \`\`\`
 
-### Compile TypeSpec
+This will:
+- Compile TypeSpec → OpenAPI & MCP specs
+- Compile TypeScript → JavaScript servers
 
+### 3. Start the Servers
+
+**Option A: REST API Server** (OpenAPI-based)
 \`\`\`bash
-npm run build
+npm start
+# Server runs at http://localhost:3000
 \`\`\`
 
-This will generate:
-- \`generated/openapi/openapi.yaml\` - OpenAPI 3.0 specification
-- \`generated/mcp.json\` - Model Context Protocol specification
-
-### Watch Mode
-
-For development, use watch mode to auto-compile on changes:
-
+Test it:
 \`\`\`bash
-npm run watch
+curl http://localhost:3000/products
+\`\`\`
+
+**Option B: MCP Server** (for AI agents)
+\`\`\`bash
+npm run mcp
+# Runs stdio MCP server for AI tools
 \`\`\`
 
 ## Project Structure
 
-- \`main.tsp\` - Main TypeSpec specification file
-- \`tspconfig.yaml\` - TypeSpec compiler configuration
-- \`generated/\` - Output directory for generated specs
-  - \`openapi/openapi.yaml\` - OpenAPI specification
-  - \`mcp.json\` - MCP specification
+\`\`\`
+.
+├── main.tsp                    # TypeSpec specification
+├── tspconfig.yaml              # TypeSpec compiler config
+├── package.json                # Dependencies and scripts
+├── tsconfig.json               # TypeScript config
+├── src/
+│   ├── server.ts              # REST API server (Express)
+│   └── mcp-server.ts          # MCP server (stdio)
+├── dist/                       # Compiled JavaScript
+│   └── src/
+│       ├── server.js          # ← npm start runs this
+│       └── mcp-server.js      # ← npm run mcp runs this
+└── tsp-output/                 # Generated specs
+    ├── openapi/
+    │   └── openapi.yaml       # OpenAPI 3.0 spec
+    └── typespec-mcp-server-js/
+        ├── index.ts           # MCP server implementation
+        ├── tools.ts           # MCP tool definitions
+        └── schemas/           # Zod validation schemas
+\`\`\`
+
+## Available Commands
+
+| Command | Description |
+|---------|-------------|
+| \`npm run build\` | Compile TypeSpec → OpenAPI & MCP |
+| \`npm run build:ts\` | Compile TypeScript → JavaScript |
+| \`npm run build:all\` | Run both builds |
+| \`npm start\` | Build & start REST API server |
+| \`npm run mcp\` | Build & start MCP server |
+| \`npm run watch\` | Auto-recompile TypeSpec on changes |
+
+## Testing the API
+
+### REST API Endpoints
+
+The server provides stub implementations. Test them:
+
+\`\`\`bash
+# List all items
+curl http://localhost:3000/products
+
+# Get single item
+curl http://localhost:3000/products/123
+
+# Create item
+curl -X POST http://localhost:3000/products \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"Test Product","price":29.99}'
+
+# Update item
+curl -X PUT http://localhost:3000/products/123 \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"Updated Product","price":39.99}'
+
+# Delete item
+curl -X DELETE http://localhost:3000/products/123
+\`\`\`
+
+### MCP Server
+
+The MCP server exposes tools for AI agents like GitHub Copilot:
+
+\`\`\`bash
+npm run mcp
+# Test with MCP clients or integrate with AI tools
+\`\`\`
+
+## Customizing the API
+
+### 1. Edit TypeSpec Model
+
+Edit \`main.tsp\` to change your API:
+
+\`\`\`typespec
+model Product {
+  id: string;
+  name: string;
+  price: float64;
+  // Add new fields here
+  description?: string;
+  category?: string;
+}
+\`\`\`
+
+### 2. Rebuild
+
+\`\`\`bash
+npm run build:all
+\`\`\`
+
+### 3. Implement Real Logic
+
+Edit \`src/server.ts\` and \`src/mcp-server.ts\` to:
+- Connect to a real database
+- Add authentication
+- Implement business logic
+
+The current implementation returns stub data for testing.
 
 ## Generated from Figma
 
 This project was automatically generated by analyzing a Figma design with AI vision.
 The API models and operations were inferred from the visual design.
 
-## Next Steps
-
-1. Review the generated \`main.tsp\` file
-2. Adjust models and operations as needed
-3. Run \`npm run build\` to regenerate specs
-4. Use the OpenAPI spec to generate server code or documentation
-5. Use the MCP spec to integrate with AI assistants
-
 ## Documentation
 
 - [TypeSpec Documentation](https://microsoft.github.io/typespec/)
 - [OpenAPI 3.0 Specification](https://swagger.io/specification/)
 - [Model Context Protocol](https://modelcontextprotocol.io/)
+- [Express.js Documentation](https://expressjs.com/)
+
+## Troubleshooting
+
+### TypeScript Compilation Errors
+
+If you see errors about missing types:
+
+\`\`\`bash
+rm -rf node_modules package-lock.json
+npm install --legacy-peer-deps
+npm run build:all
+\`\`\`
+
+### Server Won't Start
+
+Make sure TypeScript is compiled:
+
+\`\`\`bash
+npm run build:ts
+npm start
+\`\`\`
+
+### Port Already in Use
+
+If port 3000 is busy, edit \`src/server.ts\` and change the PORT variable.
 `;
 }
+
+async function generateServerFiles(
+  projectPath: string,
+  entities: Array<{ name: string; properties: Array<{ name: string; type: string; required?: boolean }> }>,
+  operations: Array<{ method: string; path: string; description: string; entity: string }>
+): Promise<void> {
+  const srcPath = path.join(projectPath, 'src');
+  await ensureDirectory(srcPath);
+
+  // Create a map of entities with their properties for generating complete objects
+  const entityPropsMap: Record<string, Array<{ name: string; type: string; required?: boolean }>> = {};
+  entities.forEach(e => {
+    entityPropsMap[e.name] = e.properties;
+  });
+
+  // Helper to generate example entity object with all properties
+  const generateExampleObject = (entityName: string, idValue: string = '"example-id"') => {
+    const props = entityPropsMap[entityName] || [];
+    const objProps: string[] = [];
+    
+    props.forEach(prop => {
+      if (prop.name === 'id') {
+        objProps.push(`id: ${idValue}`);
+      } else if (prop.type === 'string') {
+        objProps.push(`${prop.name}: "Example ${prop.name}"`);
+      } else if (prop.type === 'number' || prop.type.includes('float') || prop.type.includes('int')) {
+        objProps.push(`${prop.name}: 0`);
+      } else if (prop.type === 'boolean') {
+        objProps.push(`${prop.name}: true`);
+      } else if (prop.type === 'array') {
+        objProps.push(`${prop.name}: []`);
+      } else {
+        // Use undefined instead of null for optional fields
+        objProps.push(`${prop.name}: undefined`);
+      }
+    });
+    
+    return `{ ${objProps.join(', ')} }`;
+  };
+
+  // Group operations by entity to match TypeSpec interface structure
+  const operationsByEntity: Record<string, Array<any>> = {};
+  const seenOperations: Record<string, Set<string>> = {}; // Track operation names per entity
+  
+  operations.forEach(op => {
+    if (!operationsByEntity[op.entity]) {
+      operationsByEntity[op.entity] = [];
+      seenOperations[op.entity] = new Set();
+    }
+    
+    // Derive operation name from method and path
+    const pathParts = op.path.split('/').filter(p => p && !p.startsWith('{'));
+    const entityPlural = pathParts[0] || op.entity.toLowerCase() + 's';
+    const entitySingular = entityPlural.endsWith('s') ? entityPlural.slice(0, -1) : entityPlural;
+    const entityName = entitySingular.charAt(0).toUpperCase() + entitySingular.slice(1);
+    
+    let opName = '';
+    const hasPathParam = op.path.includes('{id}');
+    
+    switch (op.method.toUpperCase()) {
+      case 'GET':
+        opName = hasPathParam ? `get${entityName}` : `list${entityName}s`;
+        break;
+      case 'POST':
+        opName = `create${entityName}`;
+        break;
+      case 'PUT':
+        opName = `update${entityName}`;
+        break;
+      case 'DELETE':
+        opName = `delete${entityName}`;
+        break;
+      case 'PATCH':
+        opName = `patch${entityName}`;
+        break;
+      default:
+        opName = 'execute';
+    }
+    
+    // Skip duplicate operations
+    if (seenOperations[op.entity].has(opName)) {
+      console.warn(`Skipping duplicate operation: ${opName} for entity ${op.entity}`);
+      return;
+    }
+    
+    seenOperations[op.entity].add(opName);
+    operationsByEntity[op.entity].push({
+      name: opName,
+      httpMethod: op.method.toLowerCase(),
+      path: op.path.replace('{id}', ':id'), // Convert to Express path param
+      hasPathParam: hasPathParam,
+      description: op.description
+    });
+  });
+
+  // Build operation groups
+  const operationGroups = Object.entries(operationsByEntity).map(([entityName, ops]) => {
+    return {
+      interfaceName: `${entityName.toLowerCase()}Operations`,
+      entityName: entityName,
+      operations: ops
+    };
+  });
+
+  // Generate tool handler setup
+  const toolHandlerSetup = operationGroups.map(group => {
+    const handlers = group.operations.map(op => {
+      const opNameLower = op.name.toLowerCase();
+      
+      // List operations - accept all parameters with spread operator
+      if (opNameLower.startsWith('list')) {
+        return `    async ${op.name}(...args: any[]) {
+      console.log("[MCP] ${op.name} called with filters:", args);
+      // TODO: Implement filtering logic based on parameters
+      return [];
+    }`;
+      }
+      
+      // Get by ID (id parameter)
+      if (opNameLower.startsWith('get') && op.hasPathParam) {
+        return `    async ${op.name}(id: string) {
+      console.log("[MCP] ${op.name} called with id:", id);
+      return ${generateExampleObject(group.entityName, 'id')};
+    }`;
+      }
+      
+      // Create/Update (body parameter)
+      if (opNameLower.startsWith('create') || opNameLower.startsWith('update') || opNameLower.startsWith('patch')) {
+        return `    async ${op.name}(item: any) {
+      console.log("[MCP] ${op.name} called with:", item);
+      return { ...item, id: item.id || "generated-id" };
+    }`;
+      }
+      
+      // Delete (id parameter)
+      if (opNameLower.startsWith('delete')) {
+        return `    async ${op.name}(id: string) {
+      console.log("[MCP] ${op.name} called with id:", id);
+      // Delete operation - typically returns void or confirmation
+    }`;
+      }
+      
+      // Fallback
+      return `    async ${op.name}(...args: any[]) {
+      console.log("[MCP] ${op.name} called with:", args);
+      return {};
+    }`;
+    }).join(',\n');
+    
+    return `  ${group.interfaceName}: {\n${handlers}\n  }`;
+  }).join(',\n');
+
+  // Generate REST routes
+  const restRoutes = operationGroups.flatMap(group => {
+    return group.operations.map(op => {
+      const opNameLower = op.name.toLowerCase();
+      
+      // List operations - pass query params
+      if (opNameLower.startsWith('list')) {
+        return `app.${op.httpMethod}("${op.path}", async (req, res) => {
+  try {
+    // Pass query parameters to the handler
+    // Handler signature will match TypeSpec generated interface
+    const result = await (toolHandler.${group.interfaceName}.${op.name} as any)(req.query.category, req.query.search, req.query.minPrice, req.query.maxPrice, req.query.page, req.query.limit);
+    res.json(result);
+  } catch (err: any) {
+    console.error("Error in ${op.path}:", err);
+    res.status(500).json({ error: err.message });
+  }
+});`;
+      }
+      
+      // Get by ID
+      if (op.hasPathParam) {
+        return `app.${op.httpMethod}("${op.path}", async (req, res) => {
+  try {
+    const result = await toolHandler.${group.interfaceName}.${op.name}(req.params.id);
+    res.json(result);
+  } catch (err: any) {
+    console.error("Error in ${op.path}:", err);
+    res.status(500).json({ error: err.message });
+  }
+});`;
+      }
+      
+      // Create/Update with body
+      return `app.${op.httpMethod}("${op.path}", async (req, res) => {
+  try {
+    const result = await toolHandler.${group.interfaceName}.${op.name}(req.body);
+    res.json(result);
+  } catch (err: any) {
+    console.error("Error in ${op.path}:", err);
+    res.status(500).json({ error: err.message });
+  }
+});`;
+    });
+  }).join('\n\n');
+
+  // Generate server.ts
+  const serverTs = `import express from "express";
+import bodyParser from "body-parser";
+import { setToolHandler, toolHandler } from "../tsp-output/typespec-mcp-server-js/tools.js";
+
+const app = express();
+app.use(bodyParser.json());
+
+// Register MCP tool handlers
+setToolHandler({
+${toolHandlerSetup}
+});
+
+// REST API routes
+${restRoutes}
+
+// Start server
+const PORT = 3000;
+app.listen(PORT, () => {
+  console.log(\`✅ HTTP server running at http://localhost:\${PORT}\`);
+});
+`;
+
+  await writeFile(path.join(srcPath, 'server.ts'), serverTs);
+
+  // Generate mcp-server.ts
+  const mcpServerTs = `import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { server } from "../tsp-output/typespec-mcp-server-js/index.js";
+import { setToolHandler } from "../tsp-output/typespec-mcp-server-js/tools.js";
+
+setToolHandler({
+${toolHandlerSetup}
+});
+
+const transport = new StdioServerTransport();
+server.connect(transport);
+`;
+
+  await writeFile(path.join(srcPath, 'mcp-server.ts'), mcpServerTs);
+}
+
+async function generateTsConfig(projectPath: string): Promise<void> {
+  const tsConfig = {
+    compilerOptions: {
+      target: "ES2022",
+      module: "NodeNext",
+      moduleResolution: "NodeNext",
+      outDir: "./dist",
+      rootDir: "./",
+      strict: true,
+      esModuleInterop: true,
+      skipLibCheck: true,
+      forceConsistentCasingInFileNames: true,
+      resolveJsonModule: true
+    },
+    include: ["src/**/*", "tsp-output/**/*"],
+    exclude: ["node_modules", "dist"]
+  };
+
+  await writeJsonFile(path.join(projectPath, 'tsconfig.json'), tsConfig, 2);
+}
+

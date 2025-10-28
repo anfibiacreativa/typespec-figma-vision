@@ -117,17 +117,33 @@ User Action
             │
             ├─→ Scaffold Complete Project
             │       │
-            │       ├─→ Create package.json
-            │       ├─→ npm install @typespec/compiler --legacy-peer-deps
+            │       ├─→ Create package.json (with @wong2/mcp-cli)
             │       ├─→ Create main.tsp
-            │       ├─→ Create tspconfig.yaml
-            │       └─→ Create README.md
+            │       ├─→ Create tspconfig.yaml (dual emitters)
+            │       ├─→ Create src/server.ts (Express REST API)
+            │       ├─→ Create src/mcp-server.ts (MCP stdio server)
+            │       ├─→ Create website/ (AEM Franklin)
+            │       │       ├─→ blocks/product-catalog/
+            │       │       ├─→ scripts/aem.js
+            │       │       ├─→ styles/styles.css
+            │       │       └─→ fstab.yaml
+            │       ├─→ Create README.md
+            │       └─→ Initialize git repositories
             │
-            └─→ Compilation Confirmation Dialog
+            ├─→ Auto-Install & Compile
+            │       │
+            │       ├─→ npm install --legacy-peer-deps
+            │       ├─→ npm run build (TypeSpec compilation)
+            │       └─→ npm run build:ts (TypeScript compilation)
+            │
+            └─→ Next Steps Dialog (Interactive)
                     │
-                    ├─→ "Yes, Run Compilation"
-                    │       └─→ npm install --legacy-peer-deps && npm run build
-                    └─→ "No, I'll do it later"
+                    ├─→ "Start API Server"
+                    │       └─→ Terminal: npm start
+                    ├─→ "Start MCP Server"
+                    │       └─→ Terminal: npm run mcp
+                    └─→ "Start AEM Website"
+                            └─→ Terminal: cd website && aem up
 ```
 
 ### 2. TypeSpec Compilation Flow
@@ -275,29 +291,54 @@ User Action
 
 ```
 ┌─────────────────────────────────────────┐
-│     Complete Project Setup Engine       │
+│     Complete Full-Stack Generator       │
 ├─────────────────────────────────────────┤
 │                                         │
 │  scaffoldTypeSpecProject()              │
 │    │                                    │
-│    ├─→ Create package.json (FIRST)     │
-│    │       │                           │
-│    │       └─→ With install:tsp script │
+│    ├─→ Create package.json             │
+│    │       ├─→ TypeSpec compiler deps  │
+│    │       ├─→ Express + body-parser   │
+│    │       ├─→ MCP SDK                 │
+│    │       ├─→ @wong2/mcp-cli          │
+│    │       └─→ npm scripts (build, mcp)│
 │    │                                    │
-│    ├─→ Run npm install (SECOND)        │
-│    │       │                           │
-│    │       └─→ With --legacy-peer-deps │
-│    │                                    │
-│    ├─→ Create main.tsp (THIRD)         │
-│    │       │                           │
-│    │       └─→ Now TypeSpec LSP active │
+│    ├─→ Create main.tsp                 │
+│    │       ├─→ Models from AI analysis │
+│    │       ├─→ Operations with params  │
+│    │       ├─→ Validate entity refs    │
+│    │       └─→ Deduplicate operations  │
 │    │                                    │
 │    ├─→ Create tspconfig.yaml           │
-│    │       │                           │
-│    │       ├─→ OpenAPI emitter config  │
-│    │       └─→ MCP emitter config      │
+│    │       ├─→ OpenAPI emitter         │
+│    │       └─→ MCP emitter             │
 │    │                                    │
-│    └─→ Create README.md                │
+│    ├─→ Create src/server.ts            │
+│    │       ├─→ Express app setup       │
+│    │       ├─→ REST routes from ops    │
+│    │       ├─→ Body/query/path params  │
+│    │       └─→ Tool handler stubs      │
+│    │                                    │
+│    ├─→ Create src/mcp-server.ts        │
+│    │       ├─→ Stdio transport         │
+│    │       ├─→ Tool implementations    │
+│    │       └─→ Example data generation │
+│    │                                    │
+│    ├─→ Create website/ (AEM)           │
+│    │       ├─→ index.html              │
+│    │       ├─→ blocks/product-catalog/ │
+│    │       ├─→ scripts/aem.js          │
+│    │       ├─→ styles/styles.css       │
+│    │       ├─→ fstab.yaml (cloud cfg)  │
+│    │       └─→ git init + commit       │
+│    │                                    │
+│    ├─→ Create README.md                │
+│    │       ├─→ Quick start guide       │
+│    │       ├─→ Testing instructions    │
+│    │       └─→ Troubleshooting         │
+│    │                                    │
+│    └─→ Initialize git repo             │
+│            └─→ Initial commit          │
 │                                         │
 └─────────────────────────────────────────┘
 ```
@@ -398,20 +439,74 @@ User Action
 
 ## File System Structure
 
+### Extension Source
 ```
-Workspace Root
+template-framework-creator/
 ├── src/
-│   ├── main.tsp                    # Entry point
-│   ├── models/                     # Manual models
-│   │   └── custom.tsp
-│   └── generated/                  # Generated from Figma
-│       └── figma-models.tsp        # Auto-generated
+│   ├── extension.ts                    # Main entry point
+│   ├── commands/
+│   │   ├── importFigma.ts             # AI-powered import
+│   │   ├── generateDualSpec.ts        # TypeSpec compilation
+│   │   ├── previewOpenAPI.ts          # Swagger UI
+│   │   └── previewMCP.ts              # MCP JSON viewer
+│   ├── utils/
+│   │   ├── aiVisionAnalyzer.ts        # GPT-4o/Ollama analysis
+│   │   ├── figmaImageRenderer.ts      # Figma → PNG
+│   │   ├── intelligentTypeSpecGenerator.ts # AI → TypeSpec
+│   │   ├── projectScaffolder.ts       # Full-stack generation
+│   │   ├── aemWebsiteGenerator.ts     # AEM Franklin sites
+│   │   ├── runTypeSpec.ts             # TypeSpec compiler
+│   │   └── fileUtils.ts               # File helpers
+│   └── webviews/
+│       ├── figmaImport.html           # Import UI
+│       ├── openapi.html               # Swagger viewer
+│       └── mcp.html                   # MCP viewer
+├── package.json
+├── tsconfig.json
+├── README.md
+├── ARCHITECTURE.md
+├── SETUP_GUIDE.md
+└── SHAREPOINT_SETUP.md
+```
+
+### Generated Project Structure
+```
+my-project/
+├── main.tsp                        # TypeSpec specification
+├── tspconfig.yaml                  # Compiler config
+├── package.json                    # All dependencies
+├── tsconfig.json                   # TypeScript config
+├── README.md                       # Usage instructions
 │
-├── generated/                      # Compiler output
-│   ├── openapi.yaml               # OpenAPI spec
-│   └── mcp.json                   # MCP spec
+├── src/
+│   ├── server.ts                  # Express REST API
+│   └── mcp-server.ts              # MCP stdio server
 │
-└── tspconfig.yaml                 # TypeSpec config
+├── dist/                          # Compiled JavaScript
+│   └── src/
+│       ├── server.js              # npm start runs this
+│       └── mcp-server.js          # npm run mcp runs this
+│
+├── tsp-output/                    # TypeSpec compiler output
+│   ├── openapi/
+│   │   └── openapi.yaml          # OpenAPI 3.0 spec
+│   └── typespec-mcp-server-js/
+│       ├── index.ts              # MCP server impl
+│       ├── tools.ts              # Tool definitions
+│       └── schemas/              # Zod schemas
+│
+└── website/                       # AEM Franklin site
+    ├── index.html                # Homepage
+    ├── fstab.yaml               # Cloud storage config
+    ├── blocks/
+    │   └── product-catalog/
+    │       ├── product-catalog.js
+    │       └── product-catalog.css
+    ├── scripts/
+    │   ├── aem.js               # Core AEM functionality
+    │   └── scripts.js           # Custom scripts
+    └── styles/
+        └── styles.css           # Global styles
 ```
 
 ## Extension State Management
