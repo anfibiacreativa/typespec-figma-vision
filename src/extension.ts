@@ -109,7 +109,7 @@ async function showInteractiveFigmaImport(
     async (message) => {
       switch (message.command) {
         case 'import': {
-          const { token, modelProvider, openaiKey, ollamaModel, customUrl, customKey, customModel } = message;
+          const { token, modelProvider, openaiKey, ollamaModel, customUrl, customKey, customModel, generateClient, createAemWebsite } = message;
           let fileId = message.fileId;
           
           // Extract file ID from full Figma URL if needed
@@ -342,7 +342,11 @@ async function showInteractiveFigmaImport(
           await scaffoldTypeSpecProject({
             projectPath,
             projectName: confirmedAnalysis.suggestedServiceName,
-            mainTspContent: typespecCode
+            mainTspContent: typespecCode,
+            generateClient: generateClient || false,
+            createAemWebsite: createAemWebsite || false,
+            entities: confirmedAnalysis.entities || [],
+            operations: confirmedAnalysis.operations || []
           });            statusBarItem.text = '$(check) TypeSpec generated!';
             
             // Ask if user wants to compile
@@ -383,19 +387,63 @@ async function showInteractiveFigmaImport(
               
               statusBarItem.text = '$(check) Complete!';
               
-              // Show generated files
-              const generatedPath = path.join(projectPath, 'generated');
+              // Initialize git repository
+              try {
+                await execPromise('git init', { cwd: projectPath });
+              } catch (gitErr) {
+                // Git init failed, but continue
+                console.log('Git init failed, continuing anyway');
+              }
+              
+              // Build servers after TypeSpec compilation
+              statusBarItem.text = '$(sync~spin) Building servers...';
+              try {
+                await execPromise('npm run build:ts', { cwd: projectPath });
+              } catch (buildErr) {
+                console.log('TypeScript build failed:', buildErr);
+              }
+              
+              statusBarItem.text = '$(check) Complete!';
+              
+              // Show next steps dialog
+              const buttons = ['Start API Server', 'Start MCP Server'];
+              if (createAemWebsite) {
+                buttons.push('Start AEM Website');
+              }
+              buttons.push('Open README');
+              
               vscode.window.showInformationMessage(
-                '✅ TypeSpec project generated and compiled!\n\nCheck the generated/ folder for OpenAPI and MCP specs.',
-                'Open main.tsp',
-                'Open generated/'
-              ).then(action => {
-                if (action === 'Open main.tsp') {
-                  vscode.workspace.openTextDocument(path.join(projectPath, 'main.tsp')).then(doc => {
+                '✅ Project generated successfully!\n\n' +
+                'TypeSpec compiled to:\n' +
+                '  • OpenAPI spec: tsp-output/openapi/openapi.yaml\n' +
+                '  • MCP server: tsp-output/typespec-mcp-server-js/\n' +
+                '  • Server stubs: dist/src/server.js & mcp-server.js\n' +
+                (createAemWebsite ? '  • AEM website: website/ folder (git repo initialized)\n' : '') +
+                '\n' +
+                'What would you like to do next?',
+                ...buttons
+              ).then(async action => {
+                if (action === 'Start API Server') {
+                  const terminal = vscode.window.createTerminal({ cwd: projectPath, name: 'API Server' });
+                  terminal.show();
+                  terminal.sendText('npm start');
+                } else if (action === 'Start MCP Server') {
+                  const terminal = vscode.window.createTerminal({ cwd: projectPath, name: 'MCP Server' });
+                  terminal.show();
+                  terminal.sendText('npm run mcp');
+                } else if (action === 'Start AEM Website') {
+                  const websitePath = path.join(projectPath, 'website');
+                  const aemTerminal = vscode.window.createTerminal({ cwd: websitePath, name: 'AEM Franklin' });
+                  aemTerminal.show();
+                  aemTerminal.sendText('# First, install AEM CLI if not already installed');
+                  aemTerminal.sendText('# npm install -g @adobe/aem-cli');
+                  aemTerminal.sendText('');
+                  aemTerminal.sendText('# Configure fstab.yaml with your SharePoint URL before running:');
+                  aemTerminal.sendText('aem up');
+                } else if (action === 'Open README') {
+                  vscode.workspace.openTextDocument(path.join(projectPath, 'README.md')).then(doc => {
                     vscode.window.showTextDocument(doc);
                   });
-                } else if (action === 'Open generated/') {
-                  vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(generatedPath));
                 }
               });
             } catch (compileErr) {
@@ -524,6 +572,32 @@ function getInteractiveFigmaHTML(savedToken: string): string {
             font-family: var(--vscode-editor-font-family);
             font-size: 12px;
         }
+        .checkbox-group {
+            background-color: var(--vscode-input-background);
+            border: 1px solid var(--vscode-input-border);
+            border-radius: 4px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .checkbox-group label:last-child {
+            margin-bottom: 0;
+        }
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 10px;
+            cursor: pointer;
+        }
+        .checkbox-group .help-text {
+            margin-left: 30px;
+            margin-top: -8px;
+            margin-bottom: 12px;
+        }
         .hidden {
             display: none;
         }
@@ -643,6 +717,24 @@ function getInteractiveFigmaHTML(savedToken: string): string {
                 </div>
             </div>
 
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="generateClient" name="generateClient" checked />
+                    Generate TypeScript Client
+                </label>
+                <div class="help-text">
+                    Creates a ready-to-use TypeScript client SDK for your API
+                </div>
+                
+                <label>
+                    <input type="checkbox" id="createAemWebsite" name="createAemWebsite" />
+                    Create AEM Website (Franklin)
+                </label>
+                <div class="help-text">
+                    Generates a modern website using Adobe Experience Manager / Franklin that consumes data from SharePoint
+                </div>
+            </div>
+
             <div class="button-group">
                 <button type="submit" class="btn-primary">
                     Import Design
@@ -691,7 +783,9 @@ function getInteractiveFigmaHTML(savedToken: string): string {
                 command: 'import',
                 token: token,
                 fileId: fileId,
-                modelProvider: modelProvider
+                modelProvider: modelProvider,
+                generateClient: document.getElementById('generateClient').checked,
+                createAemWebsite: document.getElementById('createAemWebsite').checked
             };
 
             // Add provider-specific fields

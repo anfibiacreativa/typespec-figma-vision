@@ -17,9 +17,17 @@ A VS Code extension that uses **AI vision** to analyze Figma designs and automat
 - **AI Vision Analysis**: Uses GPT-4o Vision, Ollama, or custom AI models to understand design intent
 - **Smart Figma Import**: Paste full Figma URLs directly - no need to extract file IDs
 - **Intelligent API Generation**: Creates context-aware REST APIs based on page type (catalog, cart, profile, dashboard, etc.)
-- **Dual Spec Output**: Generates both OpenAPI (YAML) and MCP (JSON) from a single TypeSpec source
-- **Auto-Compile**: Automatically builds specs after generation
-- **Interactive UI**: Guided webview interface with AI model selection
+- **Full-Stack Generation**: Complete project scaffolding with:
+  - TypeSpec specifications with dual emitters (OpenAPI + MCP)
+  - Express.js REST API server with working endpoints
+  - MCP stdio server for AI agent integration
+  - AEM Franklin website with product catalog blocks
+  - TypeScript compilation and type safety
+  - Ready-to-run npm scripts for all servers
+- **Cloud Storage Integration**: AEM websites support SharePoint, OneDrive, or Google Drive/Sheets for data
+- **Interactive Testing**: MCP CLI integration for testing MCP servers in the terminal
+- **Auto-Compile**: Automatically builds specs and initializes git repositories
+- **Interactive UI**: Guided webview interface with AI model selection and next steps
 - **Secure Storage**: Tokens stored in VS Code Secret Storage
 
 ## Prerequisites
@@ -80,17 +88,40 @@ A VS Code extension that uses **AI vision** to analyze Figma designs and automat
    - **"Yes, Generate TypeSpec"** - Proceed with generation
    - **"Not quite right, Try again"** - Re-run AI analysis
    - **"No, Cancel"** - Cancel the import
-4. **Generation**: Generates complete TypeSpec project:
+4. **Generation**: Generates complete full-stack project:
    - `main.tsp` - TypeSpec models and operations
    - `tspconfig.yaml` - Dual emitter configuration (OpenAPI + MCP)
-   - `package.json` - All TypeSpec dependencies
-   - `README.md` - Usage instructions
-5. **Compilation Choice**: You'll be asked "Run generation?"
-   - **"Yes, Run Compilation"** - Automatically runs `npm install --legacy-peer-deps && npm run build`
-   - **"No, I'll do it later"** - Skip automatic compilation
-6. **Output**: Find generated specs in `generated/`:
-   - `openapi.yaml` - OpenAPI 3.0 spec
-   - `mcp.json` - MCP server spec
+   - `package.json` - All dependencies including @wong2/mcp-cli
+   - `src/server.ts` - Express.js REST API server with working endpoints
+   - `src/mcp-server.ts` - MCP stdio server for AI agents
+   - `website/` - AEM Franklin website with product catalog blocks
+   - `README.md` - Complete usage instructions
+5. **Compilation & Setup**: Automatically:
+   - Runs `npm install --legacy-peer-deps`
+   - Compiles TypeSpec → OpenAPI + MCP specs
+   - Compiles TypeScript → JavaScript servers
+   - Initializes git repository in project root and website folder
+6. **Next Steps Dialog**: Interactive dialog with buttons:
+   - **"Start API Server"** - Launches REST API on http://localhost:3000
+   - **"Start MCP Server"** - Launches MCP server with CLI testing interface
+   - **"Start AEM Website"** - Opens terminal to run `aem up` in website folder
+7. **Output**: Complete working project in your chosen directory:
+   ```
+   my-project/
+   ├── main.tsp                    # TypeSpec specification
+   ├── tsp-output/
+   │   ├── openapi/openapi.yaml   # OpenAPI 3.0 spec
+   │   └── typespec-mcp-server-js/# MCP server implementation
+   ├── src/
+   │   ├── server.ts              # REST API server
+   │   └── mcp-server.ts          # MCP server
+   ├── dist/                       # Compiled JavaScript
+   ├── website/                    # AEM Franklin site
+   │   ├── blocks/product-catalog/# Product display blocks
+   │   ├── scripts/aem.js         # AEM core functionality
+   │   └── fstab.yaml            # Cloud storage config
+   └── README.md                   # Usage guide
+   ```
 
 ### Command-Based Import
 
@@ -239,13 +270,28 @@ npm run compile
 npm run package  # Creates .vsix file
 ```
 
-## Improving AI Accuracy
+## Documentation
 
-See [AI_TRAINING_GUIDE.md](./AI_TRAINING_GUIDE.md) for detailed guidance on:
-- Fine-tuning prompts with domain examples
-- Collecting training datasets
-- Few-shot learning techniques
-- Fine-tuning custom models
+- **[SETUP_GUIDE.md](./SETUP_GUIDE.md)** - Complete guide for using generated projects:
+  - Local Ollama setup for AI vision
+  - Testing REST API endpoints with curl
+  - Testing MCP servers with MCP CLI
+  - Running AEM Franklin websites locally
+  - Complete end-to-end workflow examples
+
+- **[SHAREPOINT_SETUP.md](./SHAREPOINT_SETUP.md)** - Cloud storage integration:
+  - OneDrive setup for AEM websites
+  - SharePoint integration
+  - Google Drive/Sheets alternative
+  - Comparison and recommendations
+
+- **[AI_TRAINING_GUIDE.md](./AI_TRAINING_GUIDE.md)** - Improving AI accuracy:
+  - Fine-tuning prompts with domain examples
+  - Collecting training datasets
+  - Few-shot learning techniques
+  - Fine-tuning custom models
+
+- **[ARCHITECTURE.md](./ARCHITECTURE.md)** - Technical architecture and data flows
 
 ## Contributing
 
@@ -266,9 +312,14 @@ MIT
 
 ## Future Enhancements
 
-- [x] AI vision analysis (DONE!)
-- Multi-page analysis (analyze entire Figma file)
-- User feedback loop for improved accuracy
-- Fine-tuned custom models for specific domains
-- Client SDK generation (TypeScript, Python, etc.)
-- React component generation from TypeSpec + Figma
+- [x] AI vision analysis
+- [x] Full-stack project generation (TypeSpec + REST + MCP + AEM)
+- [x] Interactive next steps with server launch buttons
+- [x] Cloud storage integration (SharePoint/OneDrive/Google Drive)
+- [x] MCP CLI testing integration
+- [ ] Multi-page analysis (analyze entire Figma file)
+- [ ] User feedback loop for improved accuracy
+- [ ] Fine-tuned custom models for specific domains
+- [ ] Client SDK generation (TypeScript, Python, etc.)
+- [ ] React component generation from TypeSpec + Figma
+- [ ] Live preview of AEM website during generation

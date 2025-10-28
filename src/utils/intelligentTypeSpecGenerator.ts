@@ -9,17 +9,21 @@ export function generateTypeSpecFromAnalysis(analysis: DesignAnalysis): string {
   let typespec = `// Generated from Figma design using AI vision analysis
 // ${description}
 
+import "typespec-mcp";
 import "@typespec/http";
-import "@typespec/openapi3";
-import "typespec-mcp-server-js";
 
-using TypeSpec.Http;
 using MCP;
+using Http;
 
-@service({
+@mcpServer(#{
+  name: "${suggestedServiceName}",
+  version: "1.0.0",
+  instructions: "${description}",
+})
+@service(#{
   title: "${suggestedServiceName} API",
 })
-@server("https://api.example.com", "Production server")
+@server("http://localhost:3000", "Development server")
 namespace ${suggestedServiceName};
 
 `;
@@ -31,7 +35,7 @@ namespace ${suggestedServiceName};
   }
 
   // Generate operations grouped by entity
-  const operationsByEntity = groupOperationsByEntity(operations);
+  const operationsByEntity = groupOperationsByEntity(operations, entities);
   
   for (const [entityName, ops] of Object.entries(operationsByEntity)) {
     typespec += generateOperations(entityName, ops);
@@ -72,14 +76,23 @@ function mapTypeToTypeSpec(type: string): string {
   return typeMap[type] || 'string';
 }
 
-function groupOperationsByEntity(operations: Operation[]): Record<string, Operation[]> {
+function groupOperationsByEntity(operations: Operation[], entities: Entity[]): Record<string, Operation[]> {
   const grouped: Record<string, Operation[]> = {};
+  const validEntityNames = new Set(entities.map(e => e.name));
+  const fallbackEntity = entities.length > 0 ? entities[0].name : 'Item';
   
   for (const op of operations) {
-    if (!grouped[op.entity]) {
-      grouped[op.entity] = [];
+    // Validate that the operation references a valid entity
+    let entityName = op.entity;
+    if (!entityName || !validEntityNames.has(entityName)) {
+      console.warn(`Operation ${op.method} ${op.path} references invalid entity "${op.entity}", using fallback "${fallbackEntity}"`);
+      entityName = fallbackEntity;
     }
-    grouped[op.entity].push(op);
+    
+    if (!grouped[entityName]) {
+      grouped[entityName] = [];
+    }
+    grouped[entityName].push(op);
   }
   
   return grouped;
@@ -98,6 +111,7 @@ function generateOperations(entityName: string, operations: Operation[]): string
     const params = generateParameters(op);
     const returnType = deriveReturnType(op, entityName);
     
+    ops += `  @tool\n`;
     ops += `  ${methodDecorator} op ${opName}(${params}): ${returnType};\n\n`;
   }
   
@@ -106,26 +120,91 @@ function generateOperations(entityName: string, operations: Operation[]): string
 }
 
 function deriveOperationName(op: Operation): string {
+  // Extract entity name from path (e.g., /products/{id} -> products)
+  const pathParts = op.path.split('/').filter(p => p && !p.startsWith('{'));
+  const entityPlural = pathParts[0] || op.entity.toLowerCase() + 's';
+  
+  // Convert plural to singular for operation name (simple heuristic)
+  const entitySingular = entityPlural.endsWith('s') ? entityPlural.slice(0, -1) : entityPlural;
+  const entityName = entitySingular.charAt(0).toUpperCase() + entitySingular.slice(1);
+  
   const methodMap: Record<string, string> = {
-    'GET': op.path.includes('{id}') || op.path.includes(':id') ? 'get' : 'list',
-    'POST': 'create',
-    'PUT': 'update',
-    'DELETE': 'delete',
-    'PATCH': 'patch'
+    'GET': op.path.includes('{id}') || op.path.includes(':id') ? `get${entityName}` : `list${entityName}s`,
+    'POST': `create${entityName}`,
+    'PUT': `update${entityName}`,
+    'DELETE': `delete${entityName}`,
+    'PATCH': `patch${entityName}`
   };
   
   return methodMap[op.method] || 'execute';
 }
 
 function generateParameters(op: Operation): string {
+  // For GET operations with {id}, ensure we have @path id parameter
+  if (op.method.toUpperCase() === 'GET' && (op.path.includes('{id}') || op.path.includes(':id'))) {
+    const hasIdParam = op.parameters?.some(p => p.name === 'id' && p.in === 'path');
+    if (!hasIdParam) {
+      // Default to string for id, but could be enhanced to detect numeric IDs
+      return '@path id: string';
+    }
+  }
+  
+  // For POST/PUT/PATCH operations without explicit body parameters, add entity body param
+  if (['POST', 'PUT', 'PATCH'].includes(op.method.toUpperCase())) {
+    const hasBodyParam = op.parameters?.some(p => p.in === 'body');
+    if (!hasBodyParam) {
+      const pathParts = op.path.split('/').filter(p => p && !p.startsWith('{'));
+      const entityPlural = pathParts[0] || op.entity.toLowerCase() + 's';
+      const entitySingular = entityPlural.endsWith('s') ? entityPlural.slice(0, -1) : entityPlural;
+      const entityName = entitySingular.charAt(0).toUpperCase() + entitySingular.slice(1);
+      
+      // Add path params if they exist, plus the body param
+      const pathParams = op.parameters?.filter(p => p.in === 'path').map(param => {
+        return `@path ${param.name}: ${mapTypeToTypeSpec(param.type)}`;
+      }) || [];
+      
+      const bodyParam = `@body ${entitySingular}: ${entityName}`;
+      return [...pathParams, bodyParam].join(', ');
+    }
+  }
+  
   if (!op.parameters || op.parameters.length === 0) {
     return '';
   }
   
-  const params = op.parameters.map(param => {
-    const decorator = param.in === 'path' ? '@path' : param.in === 'query' ? '@query' : '@body';
-    return `${decorator} ${param.name}: ${param.type}`;
+  // Separate parameters by location
+  const pathParams = op.parameters.filter(p => p.in === 'path');
+  const queryParams = op.parameters.filter(p => p.in === 'query');
+  const bodyParams = op.parameters.filter(p => p.in === 'body');
+  
+  const params: string[] = [];
+  
+  // Add path parameters
+  pathParams.forEach(param => {
+    params.push(`@path ${param.name}: ${mapTypeToTypeSpec(param.type)}`);
   });
+  
+  // Add query parameters
+  queryParams.forEach(param => {
+    params.push(`@query ${param.name}: ${mapTypeToTypeSpec(param.type)}`);
+  });
+  
+  // Handle body parameters - if multiple, use the entity model instead
+  if (bodyParams.length > 0) {
+    if (['POST', 'PUT', 'PATCH'].includes(op.method.toUpperCase())) {
+      // For POST/PUT/PATCH, use the entity model as the body
+      const pathParts = op.path.split('/').filter(p => p && !p.startsWith('{'));
+      const entityPlural = pathParts[0] || op.entity.toLowerCase() + 's';
+      const entitySingular = entityPlural.endsWith('s') ? entityPlural.slice(0, -1) : entityPlural;
+      const entityName = entitySingular.charAt(0).toUpperCase() + entitySingular.slice(1);
+      params.push(`@body ${entitySingular}: ${entityName}`);
+    } else {
+      // For other methods, shouldn't have body params, but handle gracefully
+      bodyParams.forEach(param => {
+        params.push(`@body ${param.name}: ${mapTypeToTypeSpec(param.type)}`);
+      });
+    }
+  }
   
   return params.join(', ');
 }

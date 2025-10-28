@@ -1,0 +1,37 @@
+{
+  "name": "productservice",
+  "version": "1.0.0",
+  "description": "TypeSpec API generated from Figma design",
+  "scripts": {
+    "build": "tsp compile . && npm run fix-types",
+    "build:all": "npm run build && npm run build:ts",
+    "fix-types": "node -e \"const fs=require('fs'); const file='tsp-output/typespec-mcp-server-js/index.ts'; if(fs.existsSync(file)){const content=fs.readFileSync(file,'utf8'); if(!content.startsWith('// @ts-nocheck')){fs.writeFileSync(file,'// @ts-nocheck\\n'+content)}}\"",
+    "watch": "tsp compile . --watch",
+    "build:ts": "tsc -p .",
+    "start": "npm run build:ts && node dist/src/server.js",
+    "mcp": "npm run build:ts && mcp-cli node dist/src/mcp-server.js"
+  },
+  "dependencies": {
+    "@typespec/compiler": "latest",
+    "@typespec/http": "latest",
+    "@typespec/openapi": "latest",
+    "@typespec/openapi3": "latest",
+    "@typespec/emitter-framework": "latest",
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "typespec-mcp": "^0.0.0-104",
+    "typespec-mcp-server-js": "^0.0.0-104",
+    "express": "^4.21.2",
+    "body-parser": "^1.20.3",
+    "zod": "^3.23.4",
+    "zod-to-json-schema": "^3.24.6",
+    "zod-validation-error": "^4.0.2"
+  },
+  "devDependencies": {
+    "@alloy-js/core": "^0.20.0",
+    "@alloy-js/typescript": "^0.20.0",
+    "@types/node": "^20.4.0",
+    "@types/express": "^4.17.17",
+    "@wong2/mcp-cli": "^0.2.3",
+    "typescript": "^5.5.0"
+  }
+}

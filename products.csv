@@ -1,0 +1,11 @@
+id,name,description,price,category,imageUrl,inStock
+1,Wireless Headphones,Premium noise-canceling wireless headphones with 30-hour battery life,199.99,Electronics,https://example.com/images/headphones.jpg,true
+2,Smart Watch,Fitness tracking smartwatch with heart rate monitor and GPS,299.99,Electronics,https://example.com/images/smartwatch.jpg,true
+3,Running Shoes,Lightweight running shoes with advanced cushioning technology,129.99,Footwear,https://example.com/images/shoes.jpg,true
+4,Coffee Maker,Programmable coffee maker with thermal carafe,89.99,Appliances,https://example.com/images/coffeemaker.jpg,true
+5,Yoga Mat,Non-slip yoga mat with carrying strap,34.99,Fitness,https://example.com/images/yogamat.jpg,true
+6,Backpack,Water-resistant laptop backpack with USB charging port,79.99,Accessories,https://example.com/images/backpack.jpg,true
+7,Desk Lamp,LED desk lamp with adjustable brightness and color temperature,49.99,Home Office,https://example.com/images/desklamp.jpg,true
+8,Water Bottle,Insulated stainless steel water bottle keeps drinks cold for 24 hours,24.99,Fitness,https://example.com/images/waterbottle.jpg,true
+9,Bluetooth Speaker,Portable waterproof Bluetooth speaker with 12-hour playtime,69.99,Electronics,https://example.com/images/speaker.jpg,false
+10,Plant Pot Set,Set of 3 ceramic plant pots with drainage holes,39.99,Home & Garden,https://example.com/images/plantpots.jpg,true
